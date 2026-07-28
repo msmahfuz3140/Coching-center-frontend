@@ -24,8 +24,10 @@ export default function Navbar() {
     }
   }
 
+  const pathname = usePathname()
+
   useEffect(() => {
-    // load session without triggering eslint rule about setState in effect
+    // Re-fetch session on mount and on every route change (e.g. after login)
     const run = async () => {
       await loadSession()
     }
@@ -33,7 +35,7 @@ export default function Navbar() {
     const handleScroll = () => setScrolled(window.scrollY > 20)
     window.addEventListener('scroll', handleScroll)
     return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+  }, [pathname])
 
   const handleLogout = async () => {
     await authClient.signOut()

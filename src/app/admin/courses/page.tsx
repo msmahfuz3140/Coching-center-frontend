@@ -232,14 +232,37 @@ export default function AdminCoursesPage() {
               return (
                 <div key={course.id} className="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl transition-all overflow-hidden flex flex-col">
                   {/* Thumbnail */}
-                  <div className="relative h-40 sm:h-44 overflow-hidden bg-gradient-to-br from-indigo-50 to-violet-50 flex-shrink-0">
+                  <div className="relative h-40 sm:h-44 overflow-hidden bg-slate-100 flex-shrink-0 flex items-center justify-center">
                     {course.thumbnail ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={course.thumbnail} alt={course.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-4xl sm:text-5xl">{meta.emoji}</div>
-                    )}
-                    <div className="absolute top-2 sm:top-3 left-2 sm:left-3 flex gap-1.5 sm:gap-2">
+                      <img
+                        src={course.thumbnail}
+                        alt={course.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none'
+                          const parent = e.currentTarget.parentElement
+                          if (parent) {
+                            const fallback = parent.querySelector('.no-pic-fallback')
+                            if (fallback) (fallback as HTMLElement).style.display = 'flex'
+                          }
+                        }}
+                      />
+                    ) : null}
+                    <div
+                      className="no-pic-fallback flex flex-col items-center justify-center gap-1.5 p-4 text-center text-slate-400 bg-slate-100 w-full h-full"
+                      style={{ display: course.thumbnail ? 'none' : 'flex' }}
+                    >
+                      <div className="w-12 h-12 rounded-2xl bg-slate-200/80 border border-slate-300/50 flex items-center justify-center text-slate-400 mb-0.5 shadow-inner">
+                        <svg className="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                        </svg>
+                      </div>
+                      <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase flex items-center gap-1">
+                        📷 No Picture
+                      </span>
+                    </div>
+                    <div className="absolute top-2 sm:top-3 left-2 sm:left-3 flex gap-1.5 sm:gap-2 z-10">
                       <span className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-semibold ${meta.color}`}>{meta.label}</span>
                       <span className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-semibold ${course.isPublished ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
                         {course.isPublished ? '✅ Live' : '📝 Draft'}
