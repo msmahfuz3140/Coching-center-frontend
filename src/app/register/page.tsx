@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
@@ -15,11 +15,29 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [isOtpStep, setIsOtpStep] = useState(false)
+  const [resendCooldown, setResendCooldown] = useState(0)
+  const [emailFailed, setEmailFailed] = useState(false)
   const router = useRouter()
+
+  // Cooldown timer for resend
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer)
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [resendCooldown])
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
+    setEmailFailed(false)
 
     try {
       const response = await fetch('/api/auth/register', {
@@ -35,10 +53,22 @@ export default function RegisterPage() {
 
       setVerificationEmail(result.email)
       setIsOtpStep(true)
-      toast.success('Verification code sent. Check your email inbox and spam folder.', {
-        duration: 4000,
-        position: 'top-right',
-      })
+
+      if (result.emailFailed) {
+        // Email sending failed but account was created
+        setEmailFailed(true)
+        setResendCooldown(5) // Short cooldown so they can try resend quickly
+        toast.error('Account created but email failed to send. Please try "Resend Code" below.', {
+          duration: 6000,
+          position: 'top-right',
+        })
+      } else {
+        setResendCooldown(60) // Start 60s cooldown
+        toast.success('Verification code sent! Check your email inbox and spam folder.', {
+          duration: 5000,
+          position: 'top-right',
+        })
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to create account. Please try again.', {
         duration: 5000,
@@ -65,7 +95,7 @@ export default function RegisterPage() {
         throw new Error(result.message || 'Verification failed')
       }
 
-      toast.success('Email verified successfully. You can sign in now.', {
+      toast.success('Email verified successfully! You can sign in now.', {
         duration: 3000,
         position: 'top-right',
       })
@@ -80,31 +110,34 @@ export default function RegisterPage() {
     }
   }
 
-  const handleResend = async () => {
+  const handleResend = useCallback(async () => {
+    if (resendCooldown > 0 || isLoading) return
     setIsLoading(true)
+    setEmailFailed(false)
     try {
-      const response = await fetch('/api/auth/register', {
+      const response = await fetch('/api/auth/resend-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, username }),
+        body: JSON.stringify({ email: verificationEmail }),
       })
       const result = await response.json()
       if (!response.ok || !result.success) {
         throw new Error(result.message || 'Failed to resend code')
       }
-      toast.success('A fresh verification code has been sent. Check your email.', {
-        duration: 3000,
+      setResendCooldown(60) // Reset cooldown
+      toast.success('A fresh verification code has been sent! Check your email inbox & spam folder.', {
+        duration: 5000,
         position: 'top-right',
       })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to resend code', {
+      toast.error(error instanceof Error ? error.message : 'Failed to resend code. Please try again.', {
         duration: 5000,
         position: 'top-right',
       })
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [resendCooldown, isLoading, verificationEmail])
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-indigo-50 px-4 py-12">
@@ -122,9 +155,17 @@ export default function RegisterPage() {
 
           {isOtpStep ? (
             <form className="space-y-6" onSubmit={handleVerify}>
-              <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-700">
-                <p className="font-semibold">Verification code sent to {verificationEmail}</p>
-                <p className="mt-1">Enter the 6-digit code from your email. If you do not see it, check spam or promotions.</p>
+              <div className={`rounded-xl border p-4 text-sm ${emailFailed ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-blue-100 bg-blue-50 text-blue-700'}`}>
+                <p className="font-semibold">
+                  {emailFailed
+                    ? '⚠️ Email sending failed'
+                    : `✅ Verification code sent to ${verificationEmail}`}
+                </p>
+                <p className="mt-1">
+                  {emailFailed
+                    ? `Account created for ${verificationEmail}. Please click "Resend Code" below to receive your verification code.`
+                    : 'Enter the 6-digit code from your email. If you do not see it, check spam or promotions.'}
+                </p>
               </div>
               <div>
                 <label htmlFor="otp" className="block text-sm font-medium text-gray-700 mb-2">
@@ -135,26 +176,54 @@ export default function RegisterPage() {
                   name="otp"
                   type="text"
                   required
-                  className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-lg placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                  placeholder="Enter 6-digit code"
+                  maxLength={6}
+                  className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-lg placeholder-gray-400 text-gray-900 text-center text-2xl tracking-[0.5em] font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                  placeholder="• • • • • •"
                   value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 />
               </div>
               <button
                 type="submit"
-                disabled={isLoading}
-                className="w-full flex justify-center py-3 px-4 border border-transparent text-sm font-semibold rounded-lg text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-300"
+                disabled={isLoading || otp.length !== 6}
+                className="w-full flex justify-center py-3 px-4 border border-transparent text-sm font-semibold rounded-lg text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isLoading ? 'Verifying...' : 'Verify Account'}
               </button>
+
+              {/* Resend code with cooldown */}
+              <div className="text-center space-y-2">
+                <p className="text-sm text-gray-500">Didn&apos;t receive the code?</p>
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={isLoading || resendCooldown > 0}
+                  className={`text-sm font-semibold transition-all duration-200 ${
+                    resendCooldown > 0
+                      ? 'text-gray-400 cursor-not-allowed'
+                      : 'text-blue-600 hover:text-blue-700 hover:underline cursor-pointer'
+                  }`}
+                >
+                  {resendCooldown > 0 ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <svg className="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                      </svg>
+                      Resend code in {resendCooldown}s
+                    </span>
+                  ) : (
+                    '🔄 Resend Code'
+                  )}
+                </button>
+              </div>
+
+              {/* Back to registration */}
               <button
                 type="button"
-                onClick={handleResend}
-                disabled={isLoading}
-                className="w-full text-sm font-medium text-blue-600 hover:text-blue-500"
+                onClick={() => { setIsOtpStep(false); setOtp(''); setEmailFailed(false) }}
+                className="w-full text-sm text-gray-500 hover:text-gray-700 transition-colors"
               >
-                Resend code
+                ← Back to registration
               </button>
             </form>
           ) : (
@@ -243,6 +312,7 @@ export default function RegisterPage() {
                     name="password"
                     type={showPassword ? 'text' : 'password'}
                     required
+                    minLength={6}
                     className="appearance-none block w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                     placeholder="••••••••"
                     value={password}
@@ -284,7 +354,7 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full flex justify-center py-3 px-4 border border-transparent text-sm font-semibold rounded-lg text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-300"
+                className="w-full flex justify-center py-3 px-4 border border-transparent text-sm font-semibold rounded-lg text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isLoading ? 'Creating Account...' : 'Create Account'}
               </button>

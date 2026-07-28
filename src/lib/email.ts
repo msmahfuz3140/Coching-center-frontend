@@ -1,13 +1,5 @@
 import nodemailer from 'nodemailer'
 
-const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-        user: process.env.SMTP_EMAIL,
-        pass: process.env.SMTP_PASSWORD,
-    },
-})
-
 type OtpPurpose = 'verification' | 'password-reset'
 
 const otpEmailContent: Record<OtpPurpose, { subject: string; title: string }> = {
@@ -21,6 +13,23 @@ const otpEmailContent: Record<OtpPurpose, { subject: string; title: string }> = 
     },
 }
 
+function getTransporter() {
+    if (!process.env.SMTP_EMAIL || !process.env.SMTP_PASSWORD) {
+        return null
+    }
+    return nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+            user: process.env.SMTP_EMAIL,
+            pass: process.env.SMTP_PASSWORD,
+        },
+    })
+}
+
+async function sleep(ms: number) {
+    return new Promise(resolve => setTimeout(resolve, ms))
+}
+
 export async function sendVerificationEmail(
     email: string,
     otp: string,
@@ -29,34 +38,77 @@ export async function sendVerificationEmail(
 ) {
     const { subject, title } = otpEmailContent[purpose]
 
-    try {
-        if (!process.env.SMTP_EMAIL || !process.env.SMTP_PASSWORD) {
-            console.log(`[DEV] ${purpose} OTP for ${email}: ${otp}`)
-            return true
-        }
-
-        await transporter.sendMail({
-            from: process.env.SMTP_EMAIL,
-            to: email,
-            subject,
-            html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h2 style="color: #333;">${title}</h2>
-          <p>Your verification code is:</p>
-          <div style="background: #f0f0f0; padding: 20px; border-radius: 8px; text-align: center;">
-            <h1 style="color: #2563eb; letter-spacing: 2px; margin: 0;">${otp}</h1>
-          </div>
-          <p style="color: #666; font-size: 14px;">This code expires in ${expiresInMinutes} minutes.</p>
-          <p style="color: #999; font-size: 12px;">If you didn't request this, please ignore this email.</p>
-        </div>
-      `,
-        })
-
+    const transporter = getTransporter()
+    
+    if (!transporter) {
+        console.warn(`[EMAIL] ⚠️ SMTP credentials not configured. Cannot send email to ${email}.`)
+        console.warn(`[EMAIL] Set SMTP_EMAIL and SMTP_PASSWORD in .env file.`)
+        console.log(`[EMAIL] [DEV MODE] ${purpose} OTP for ${email}: ${otp}`)
+        // Return true in dev mode so registration flow continues
         return true
-    } catch (error) {
-        console.error('Failed to send email:', error)
-        return false
     }
+
+    const htmlContent = `
+        <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e5e7eb;">
+          <div style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); padding: 30px 20px; text-align: center;">
+            <h1 style="color: #ffffff; margin: 0; font-size: 24px;">📚 Coaching Center</h1>
+          </div>
+          <div style="padding: 30px 20px;">
+            <h2 style="color: #1f2937; margin: 0 0 10px;">${title}</h2>
+            <p style="color: #4b5563; font-size: 15px;">Your verification code is:</p>
+            <div style="background: #f3f4f6; padding: 20px; border-radius: 12px; text-align: center; margin: 20px 0;">
+              <h1 style="color: #2563eb; letter-spacing: 6px; margin: 0; font-size: 36px; font-family: monospace;">${otp}</h1>
+            </div>
+            <p style="color: #6b7280; font-size: 14px;">⏰ This code expires in <strong>${expiresInMinutes} minutes</strong>.</p>
+            <p style="color: #9ca3af; font-size: 12px; margin-top: 20px;">If you didn't request this, please ignore this email.</p>
+          </div>
+          <div style="background: #f9fafb; padding: 15px 20px; text-align: center; border-top: 1px solid #e5e7eb;">
+            <p style="color: #9ca3af; font-size: 12px; margin: 0;">© ${new Date().getFullYear()} Coaching Center. All rights reserved.</p>
+          </div>
+        </div>
+      `
+
+    const maxRetries = 2
+    for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+        try {
+            console.log(`[EMAIL] Sending ${purpose} email to ${email} (attempt ${attempt})...`)
+
+            await transporter.sendMail({
+                from: `"Coaching Center" <${process.env.SMTP_EMAIL}>`,
+                to: email,
+                subject,
+                html: htmlContent,
+            })
+
+            console.log(`[EMAIL] ✅ ${purpose} email sent successfully to ${email}`)
+            return true
+        } catch (error: any) {
+            console.error(`[EMAIL] ❌ Attempt ${attempt} failed for ${email}:`, error?.message || error)
+            
+            // Log specific Gmail errors for debugging
+            if (error?.responseCode) {
+                console.error(`[EMAIL] SMTP Response Code: ${error.responseCode}`)
+            }
+            if (error?.code === 'EAUTH') {
+                console.error(`[EMAIL] ⚠️ Authentication failed. Check SMTP_EMAIL and SMTP_PASSWORD (use App Password for Gmail).`)
+                // Don't retry on auth failures
+                return false
+            }
+            if (error?.code === 'ECONNREFUSED' || error?.code === 'ESOCKET') {
+                console.error(`[EMAIL] ⚠️ Connection refused. Gmail SMTP may be blocked in this environment.`)
+            }
+
+            if (attempt <= maxRetries) {
+                console.log(`[EMAIL] Retrying in 1 second...`)
+                await sleep(1000)
+            } else {
+                console.error(`[EMAIL] ❌ All ${maxRetries + 1} attempts failed for ${email}`)
+                return false
+            }
+        }
+    }
+    
+    return false
 }
 
 export async function sendPasswordResetEmail(
@@ -64,31 +116,45 @@ export async function sendPasswordResetEmail(
     resetLink: string
 ) {
     try {
-        if (!process.env.SMTP_EMAIL || !process.env.SMTP_PASSWORD) {
-            console.log(`[DEV] Reset link for ${email}: ${resetLink}`)
+        const transporter = getTransporter()
+        
+        if (!transporter) {
+            console.warn(`[EMAIL] ⚠️ SMTP credentials not configured. Cannot send reset email to ${email}.`)
+            console.log(`[EMAIL] [DEV MODE] Reset link for ${email}: ${resetLink}`)
             return true
         }
 
+        console.log(`[EMAIL] Sending password reset email to ${email}...`)
+
         await transporter.sendMail({
-            from: process.env.SMTP_EMAIL,
+            from: `"Coaching Center" <${process.env.SMTP_EMAIL}>`,
             to: email,
             subject: 'Password Reset - Coaching Center',
             html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h2 style="color: #333;">Password Reset Request</h2>
-          <p>Click the link below to reset your password:</p>
-          <div style="text-align: center; margin: 20px 0;">
-            <a href="${resetLink}" style="background: #2563eb; color: white; padding: 12px 30px; border-radius: 8px; text-decoration: none; display: inline-block;">Reset Password</a>
+        <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e5e7eb;">
+          <div style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); padding: 30px 20px; text-align: center;">
+            <h1 style="color: #ffffff; margin: 0; font-size: 24px;">📚 Coaching Center</h1>
           </div>
-          <p style="color: #666; font-size: 14px;">This link expires in 1 hour.</p>
-          <p style="color: #999; font-size: 12px;">If you didn't request this, please ignore this email.</p>
+          <div style="padding: 30px 20px;">
+            <h2 style="color: #1f2937; margin: 0 0 10px;">Password Reset Request</h2>
+            <p style="color: #4b5563; font-size: 15px;">Click the button below to reset your password:</p>
+            <div style="text-align: center; margin: 25px 0;">
+              <a href="${resetLink}" style="background: linear-gradient(135deg, #2563eb, #4f46e5); color: white; padding: 14px 36px; border-radius: 10px; text-decoration: none; display: inline-block; font-weight: 600; font-size: 15px;">Reset Password</a>
+            </div>
+            <p style="color: #6b7280; font-size: 14px;">⏰ This link expires in <strong>1 hour</strong>.</p>
+            <p style="color: #9ca3af; font-size: 12px; margin-top: 20px;">If you didn't request this, please ignore this email.</p>
+          </div>
+          <div style="background: #f9fafb; padding: 15px 20px; text-align: center; border-top: 1px solid #e5e7eb;">
+            <p style="color: #9ca3af; font-size: 12px; margin: 0;">© ${new Date().getFullYear()} Coaching Center. All rights reserved.</p>
+          </div>
         </div>
       `,
         })
 
+        console.log(`[EMAIL] ✅ Password reset email sent successfully to ${email}`)
         return true
-    } catch (error) {
-        console.error('Failed to send email:', error)
+    } catch (error: any) {
+        console.error(`[EMAIL] ❌ Failed to send password reset email to ${email}:`, error?.message || error)
         return false
     }
 }

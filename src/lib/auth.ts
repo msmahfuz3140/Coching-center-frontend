@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { emailOTP, username } from "better-auth/plugins";
 import { sendVerificationEmail } from "@/lib/email";
+import bcrypt from "bcryptjs";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
@@ -41,6 +42,15 @@ export const auth = betterAuth({
     autoSignIn: true,
     minPasswordLength: 6,
     maxPasswordLength: 128,
+    password: {
+      hash: async (password: string) => {
+        const salt = await bcrypt.genSalt(10);
+        return bcrypt.hash(password, salt);
+      },
+      verify: async ({ hash, password }: { hash: string; password: string }) => {
+        return bcrypt.compare(password, hash);
+      },
+    },
   },
   emailVerification: {
     sendOnSignUp: false,
