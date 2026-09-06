@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 export async function GET() {
   try {
     const [totalUsers, totalCourses, totalEnrollments, approvedEnrollments, pendingEnrollments] = await Promise.all([
-      prisma.user.count(),
+      prisma.user.count({ where: { email: { not: 'asif@gmail.com' } } }),
       prisma.course.count(),
       prisma.enrollment.count(),
       prisma.enrollment.count({ where: { status: 'APPROVED' } }),

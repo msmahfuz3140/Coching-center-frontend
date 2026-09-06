@@ -5,7 +5,8 @@ import Link from 'next/link'
 import toast from 'react-hot-toast'
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState('')
+  const [identifier, setIdentifier] = useState('')
+  const [targetEmail, setTargetEmail] = useState('')
   const [otp, setOtp] = useState('')
   const [password, setPassword] = useState('')
   const [step, setStep] = useState<'email' | 'reset'>('email')
@@ -13,22 +14,35 @@ export default function ForgotPasswordPage() {
 
   const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!identifier.trim()) {
+      toast.error('Please enter your email, phone number, or username.')
+      return
+    }
     setIsLoading(true)
 
     try {
       const response = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: identifier.trim() }),
       })
       const result = await response.json()
       if (!response.ok && !result.success) {
         throw new Error(result.message || 'Failed to send reset code')
       }
+      if (result.email) {
+        setTargetEmail(result.email)
+      }
       setStep('reset')
-      toast.success('If that email exists, a reset code has been sent. Check your inbox and spam folder.', { duration: 4000, position: 'top-right' })
+      toast.success(result.message || 'If that account exists, a reset code has been sent. Check your inbox and spam folder.', {
+        duration: 6000,
+        position: 'top-right',
+      })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to send reset code', { duration: 5000, position: 'top-right' })
+      toast.error(error instanceof Error ? error.message : 'Failed to send reset code', {
+        duration: 5000,
+        position: 'top-right',
+      })
     } finally {
       setIsLoading(false)
     }
@@ -36,13 +50,21 @@ export default function ForgotPasswordPage() {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!otp.trim() || !password) {
+      toast.error('Please enter the OTP code and new password.')
+      return
+    }
     setIsLoading(true)
 
     try {
       const response = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, otp, password }),
+        body: JSON.stringify({
+          email: targetEmail || identifier.trim(),
+          otp: otp.trim(),
+          password,
+        }),
       })
       const result = await response.json()
       if (!response.ok && !result.success) {
@@ -67,45 +89,103 @@ export default function ForgotPasswordPage() {
             </svg>
           </div>
           <h2 className="text-3xl font-bold text-gray-900 mb-2">Reset Password</h2>
-          <p className="text-gray-600">Enter your email and we’ll help you recover your account.</p>
+          <p className="text-gray-600 text-sm">
+            {step === 'email'
+              ? 'Enter your email, phone number, or username to recover your account.'
+              : 'Enter the 6-digit verification code and your new password.'}
+          </p>
         </div>
 
         {step === 'email' ? (
           <form className="space-y-6" onSubmit={handleSendCode}>
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
+              <label htmlFor="identifier" className="block text-sm font-medium text-gray-700 mb-2">
+                Email / Phone / Username
+              </label>
               <input
-                id="email"
-                type="email"
+                id="identifier"
+                type="text"
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="you@example.com"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="you@example.com or 017xxxxxxxx"
+                autoComplete="username"
               />
+              <p className="text-xs text-gray-500 mt-1.5">
+                Enter the email, phone number or username you used to register.
+              </p>
             </div>
-            <button type="submit" disabled={isLoading} className="w-full py-3 px-4 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold">
-              {isLoading ? 'Sending...' : 'Send Reset Code'}
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-3 px-4 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold hover:from-blue-700 hover:to-indigo-700 transition duration-200 disabled:opacity-50"
+            >
+              {isLoading ? 'Sending Code...' : 'Send Reset Code'}
             </button>
           </form>
         ) : (
           <form className="space-y-6" onSubmit={handleResetPassword}>
+            {targetEmail && (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-800">
+                Reset code sent for: <span className="font-semibold">{targetEmail}</span>
+              </div>
+            )}
             <div>
-              <label htmlFor="otp" className="block text-sm font-medium text-gray-700 mb-2">Reset Code</label>
-              <input id="otp" type="text" required value={otp} onChange={(e) => setOtp(e.target.value)} className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter 6-digit code" />
+              <label htmlFor="otp" className="block text-sm font-medium text-gray-700 mb-2">
+                6-Digit Reset Code (OTP)
+              </label>
+              <input
+                id="otp"
+                type="text"
+                required
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-900 text-center tracking-widest text-lg font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="123456"
+                autoFocus
+              />
             </div>
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">New Password</label>
-              <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="••••••••" />
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+                New Password
+              </label>
+              <input
+                id="password"
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="At least 6 characters"
+                autoComplete="new-password"
+              />
             </div>
-            <button type="submit" disabled={isLoading} className="w-full py-3 px-4 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold">
-              {isLoading ? 'Resetting...' : 'Reset Password'}
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-3 px-4 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold hover:from-blue-700 hover:to-indigo-700 transition duration-200 disabled:opacity-50"
+            >
+              {isLoading ? 'Resetting Password...' : 'Reset Password'}
             </button>
+            <div className="text-center pt-2">
+              <button
+                type="button"
+                onClick={() => setStep('email')}
+                className="text-xs text-gray-500 hover:text-blue-600 underline"
+              >
+                ← Back to enter another email or phone
+              </button>
+            </div>
           </form>
         )}
 
         <div className="text-center mt-6">
-          <Link href="/login" className="font-medium text-blue-600 hover:text-blue-500">Back to sign in</Link>
+          <Link href="/login" className="font-medium text-blue-600 hover:text-blue-500">
+            Back to sign in
+          </Link>
         </div>
       </div>
     </div>

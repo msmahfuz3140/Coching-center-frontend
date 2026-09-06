@@ -13,6 +13,7 @@ datasource db {
 enum Role {
   ADMIN
   STUDENT
+  superadmin
 }
 
 enum CourseCategory {

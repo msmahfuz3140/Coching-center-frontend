@@ -56,7 +56,7 @@ export default function AdminUsersPage() {
         if ((data.user as { role?: string })?.role !== 'ADMIN') { router.push('/dashboard'); return }
         const res = await fetch('/api/admin/users')
         const result = await res.json()
-        if (result.success) setUsers(result.users)
+        if (result.success) setUsers(result.users.filter((u: UserRow) => u.email !== 'asif@gmail.com'))
       } catch (e) { console.error(e) }
       finally { setIsLoading(false) }
     }

@@ -91,11 +91,17 @@ export async function sendVerificationEmail(
             }
             if (error?.code === 'EAUTH') {
                 console.error(`[EMAIL] ⚠️ Authentication failed. Check SMTP_EMAIL and SMTP_PASSWORD (use App Password for Gmail).`)
+                console.log(`\n==================================================`)
+                console.log(`🔑 [DEV OTP FALLBACK] ${purpose} code for ${email}: ${otp}`)
+                console.log(`==================================================\n`)
                 // Don't retry on auth failures
                 return false
             }
             if (error?.code === 'ECONNREFUSED' || error?.code === 'ESOCKET') {
                 console.error(`[EMAIL] ⚠️ Connection refused. Gmail SMTP may be blocked in this environment.`)
+                console.log(`\n==================================================`)
+                console.log(`🔑 [DEV OTP FALLBACK] ${purpose} code for ${email}: ${otp}`)
+                console.log(`==================================================\n`)
             }
 
             if (attempt <= maxRetries) {
@@ -103,6 +109,9 @@ export async function sendVerificationEmail(
                 await sleep(1000)
             } else {
                 console.error(`[EMAIL] ❌ All ${maxRetries + 1} attempts failed for ${email}`)
+                console.log(`\n==================================================`)
+                console.log(`🔑 [DEV OTP FALLBACK] ${purpose} code for ${email}: ${otp}`)
+                console.log(`==================================================\n`)
                 return false
             }
         }
