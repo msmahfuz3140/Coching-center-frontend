@@ -1,26 +1,72 @@
-// API base URL
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+// Dynamic API base URL: defaults to production backend on cloud or localhost on dev
+const getApiBaseUrl = () => {
+    if (process.env.NEXT_PUBLIC_API_URL) {
+        return process.env.NEXT_PUBLIC_API_URL;
+    }
+    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+        return 'https://coching-center-backend.vercel.app/api';
+    }
+    return 'http://localhost:5000/api';
+};
 
 export const courseAPI = {
     // Public endpoints
     getAllCourses: async (category: string | null = null) => {
-        const url = new URL(`${API_BASE_URL}/courses`);
-        if (category) url.searchParams.append('category', category);
+        const baseUrl = getApiBaseUrl();
+        try {
+            const url = new URL(`${baseUrl}/courses`);
+            if (category) url.searchParams.append('category', category);
 
-        const res = await fetch(url.toString());
-        if (!res.ok) throw new Error('Failed to fetch courses');
-        return res.json();
+            const res = await fetch(url.toString());
+            if (res.ok) {
+                const data = await res.json();
+                return data;
+            }
+        } catch (err) {
+            console.warn('Backend courses fetch failed, trying internal /api/courses fallback:', err);
+        }
+
+        // Graceful fallback to internal Next.js /api/courses
+        try {
+            const fallbackUrl = category ? `/api/courses?category=${encodeURIComponent(category)}` : '/api/courses';
+            const fallbackRes = await fetch(fallbackUrl);
+            if (fallbackRes.ok) {
+                const coursesData = await fallbackRes.json();
+                return { success: true, courses: Array.isArray(coursesData) ? coursesData : (coursesData.courses || []) };
+            }
+        } catch (fallbackErr) {
+            console.error('Fallback /api/courses also failed:', fallbackErr);
+        }
+
+        throw new Error('Failed to fetch courses');
     },
 
     getCourseBySlug: async (slug: string) => {
-        const res = await fetch(`${API_BASE_URL}/courses/${slug}`);
-        if (!res.ok) throw new Error('Course not found');
-        return res.json();
+        const baseUrl = getApiBaseUrl();
+        try {
+            const res = await fetch(`${baseUrl}/courses/${slug}`);
+            if (res.ok) return await res.json();
+        } catch (err) {
+            console.warn('Backend course slug fetch failed, trying internal fallback:', err);
+        }
+
+        try {
+            const fallbackRes = await fetch(`/api/courses/${slug}`);
+            if (fallbackRes.ok) {
+                const courseData = await fallbackRes.json();
+                return { success: true, course: courseData };
+            }
+        } catch (fallbackErr) {
+            console.error('Fallback /api/courses/[slug] failed:', fallbackErr);
+        }
+
+        throw new Error('Course not found');
     },
 
     // Student endpoints
     requestCourseAccess: async (courseSlug: string, token: string, message: string = '') => {
-        const res = await fetch(`${API_BASE_URL}/courses/${courseSlug}/request-access`, {
+        const baseUrl = getApiBaseUrl();
+        const res = await fetch(`${baseUrl}/courses/${courseSlug}/request-access`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -34,7 +80,8 @@ export const courseAPI = {
 
     // Admin endpoints
     createCourse: async (courseData: any, token: string) => {
-        const res = await fetch(`${API_BASE_URL}/courses`, {
+        const baseUrl = getApiBaseUrl();
+        const res = await fetch(`${baseUrl}/courses`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -47,7 +94,8 @@ export const courseAPI = {
     },
 
     updateCourse: async (courseId: string, courseData: any, token: string) => {
-        const res = await fetch(`${API_BASE_URL}/courses/${courseId}`, {
+        const baseUrl = getApiBaseUrl();
+        const res = await fetch(`${baseUrl}/courses/${courseId}`, {
             method: 'PATCH',
             headers: {
                 'Content-Type': 'application/json',
@@ -60,7 +108,8 @@ export const courseAPI = {
     },
 
     deleteCourse: async (courseId: string, token: string) => {
-        const res = await fetch(`${API_BASE_URL}/courses/${courseId}`, {
+        const baseUrl = getApiBaseUrl();
+        const res = await fetch(`${baseUrl}/courses/${courseId}`, {
             method: 'DELETE',
             headers: {
                 Authorization: `Bearer ${token}`,
@@ -71,7 +120,8 @@ export const courseAPI = {
     },
 
     getPendingRequests: async (token: string) => {
-        const res = await fetch(`${API_BASE_URL}/courses/admin/requests`, {
+        const baseUrl = getApiBaseUrl();
+        const res = await fetch(`${baseUrl}/courses/admin/requests`, {
             headers: {
                 Authorization: `Bearer ${token}`,
             },
@@ -82,7 +132,8 @@ export const courseAPI = {
 
     // Access management
     getAccessRecords: async (token: string) => {
-        const res = await fetch(`${API_BASE_URL}/courses/admin/accesses`, {
+        const baseUrl = getApiBaseUrl();
+        const res = await fetch(`${baseUrl}/courses/admin/accesses`, {
             headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error('Failed to fetch access records');
@@ -90,7 +141,8 @@ export const courseAPI = {
     },
 
     updateAccess: async (accessId: string, data: any, token: string) => {
-        const res = await fetch(`${API_BASE_URL}/courses/admin/access/${accessId}`, {
+        const baseUrl = getApiBaseUrl();
+        const res = await fetch(`${baseUrl}/courses/admin/access/${accessId}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify(data),
@@ -100,7 +152,8 @@ export const courseAPI = {
     },
 
     blockAccess: async (accessId: string, blocked: boolean, token: string) => {
-        const res = await fetch(`${API_BASE_URL}/courses/admin/access/${accessId}/block`, {
+        const baseUrl = getApiBaseUrl();
+        const res = await fetch(`${baseUrl}/courses/admin/access/${accessId}/block`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({ blocked }),
@@ -110,7 +163,8 @@ export const courseAPI = {
     },
 
     deleteAccess: async (accessId: string, token: string) => {
-        const res = await fetch(`${API_BASE_URL}/courses/admin/access/${accessId}`, {
+        const baseUrl = getApiBaseUrl();
+        const res = await fetch(`${baseUrl}/courses/admin/access/${accessId}`, {
             method: 'DELETE',
             headers: { Authorization: `Bearer ${token}` },
         });
@@ -119,9 +173,10 @@ export const courseAPI = {
     },
 
     approveCourseAccess: async (requestId: string, token: string, message: string = '', accessPages: number = 0, expiresAt?: string) => {
+        const baseUrl = getApiBaseUrl();
         const body: any = { responseMessage: message, accessPages };
         if (expiresAt) body.expiresAt = expiresAt;
-        const res = await fetch(`${API_BASE_URL}/courses/admin/requests/${requestId}/approve`, {
+        const res = await fetch(`${baseUrl}/courses/admin/requests/${requestId}/approve`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -134,7 +189,8 @@ export const courseAPI = {
     },
 
     rejectCourseAccess: async (requestId: string, token: string, message: string = '') => {
-        const res = await fetch(`${API_BASE_URL}/courses/admin/requests/${requestId}/reject`, {
+        const baseUrl = getApiBaseUrl();
+        const res = await fetch(`${baseUrl}/courses/admin/requests/${requestId}/reject`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
