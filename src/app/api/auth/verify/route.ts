@@ -10,8 +10,9 @@ export async function POST(request: Request) {
     }
 
     const normalizedEmail = String(email).trim().toLowerCase()
+    const cleanOtp = String(otp).trim()
     const verification = await prisma.verification.findFirst({
-      where: { identifier: normalizedEmail, value: String(otp) },
+      where: { identifier: normalizedEmail, value: cleanOtp },
     })
 
     if (!verification) {

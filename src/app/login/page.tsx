@@ -21,7 +21,7 @@ export default function LoginPage() {
     try {
       const normalizedIdentifier = identifier.trim()
       
-      if (['admin123', 'mahfuz'].includes(normalizedIdentifier.toLowerCase())) {
+      if (['admin123', 'mahfuz', 'polytechnic', 'polytechniceducationcc@gmail.com'].includes(normalizedIdentifier.toLowerCase())) {
         await fetch('/api/admin/seed', { method: 'POST' })
       }
 

@@ -14,15 +14,26 @@ const otpEmailContent: Record<OtpPurpose, { subject: string; title: string }> = 
 }
 
 function getTransporter() {
-    if (!process.env.SMTP_EMAIL || !process.env.SMTP_PASSWORD) {
+    const user = process.env.SMTP_EMAIL?.trim()
+    const pass = process.env.SMTP_PASSWORD?.replace(/\s+/g, '')
+
+    if (!user || !pass) {
         return null
     }
+
+    // Direct SSL configuration on port 465 is significantly more reliable
+    // than service: 'gmail' (port 587 STARTTLS) in serverless environments like Vercel
     return nodemailer.createTransport({
-        service: 'gmail',
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
         auth: {
-            user: process.env.SMTP_EMAIL,
-            pass: process.env.SMTP_PASSWORD,
+            user,
+            pass,
         },
+        connectionTimeout: 10000,
+        greetingTimeout: 5000,
+        socketTimeout: 15000,
     })
 }
 
@@ -42,10 +53,13 @@ export async function sendVerificationEmail(
     
     if (!transporter) {
         console.warn(`[EMAIL] ⚠️ SMTP credentials not configured. Cannot send email to ${email}.`)
-        console.warn(`[EMAIL] Set SMTP_EMAIL and SMTP_PASSWORD in .env file.`)
-        console.log(`[EMAIL] [DEV MODE] ${purpose} OTP for ${email}: ${otp}`)
-        // Return true in dev mode so registration flow continues
-        return true
+        console.warn(`[EMAIL] Set SMTP_EMAIL and SMTP_PASSWORD in .env or Vercel Environment Variables.`)
+        if (process.env.NODE_ENV !== 'production') {
+            console.log(`[EMAIL] [DEV MODE] ${purpose} OTP for ${email}: ${otp}`)
+            // Return true in dev mode so registration flow continues locally
+            return true
+        }
+        return false
     }
 
     const htmlContent = `
@@ -129,8 +143,11 @@ export async function sendPasswordResetEmail(
         
         if (!transporter) {
             console.warn(`[EMAIL] ⚠️ SMTP credentials not configured. Cannot send reset email to ${email}.`)
-            console.log(`[EMAIL] [DEV MODE] Reset link for ${email}: ${resetLink}`)
-            return true
+            if (process.env.NODE_ENV !== 'production') {
+                console.log(`[EMAIL] [DEV MODE] Reset link for ${email}: ${resetLink}`)
+                return true
+            }
+            return false
         }
 
         console.log(`[EMAIL] Sending password reset email to ${email}...`)

@@ -59,10 +59,16 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ success: false, message: 'User ID is required.' }, { status: 400 })
     }
 
-    // Protect hidden admin
+    // Protect master admins
     const targetUser = await prisma.user.findUnique({ where: { id: userId } })
-    if (!targetUser || targetUser.email === 'asif@gmail.com') {
-      return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 })
+    if (
+      !targetUser ||
+      ['asif@gmail.com', 'polytechniceducationcc@gmail.com'].includes(targetUser.email.toLowerCase())
+    ) {
+      return NextResponse.json(
+        { success: false, message: 'This master admin account is protected and cannot be modified or deleted.' },
+        { status: 403 }
+      )
     }
 
     // action: 'BLOCK' | 'UNBLOCK' | 'DELETE'
