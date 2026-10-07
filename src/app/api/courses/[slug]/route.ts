@@ -79,8 +79,8 @@ export async function GET(
       if (!isApproved) {
         const sanitizedVideos = (course.videos || []).map((v) => ({
           ...v,
-          youtubeUrl: '',
-          description: null,
+          youtubeUrl: v.isFree ? v.youtubeUrl : '',
+          description: v.isFree ? v.description : null,
         }))
 
         return NextResponse.json({
@@ -90,12 +90,12 @@ export async function GET(
       }
     }
 
-    // If no session/user: also sanitize videos
+    // If no session/user: also sanitize paid videos, allow isFree preview videos
     if (!user) {
       const sanitizedVideos = (course.videos || []).map((v) => ({
         ...v,
-        youtubeUrl: '',
-        description: null,
+        youtubeUrl: v.isFree ? v.youtubeUrl : '',
+        description: v.isFree ? v.description : null,
       }))
       return NextResponse.json({
         ...course,

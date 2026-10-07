@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 // GET /api/admin/courses - List all courses
 export async function GET(request: Request) {
   try {
+
     const session = await auth.api.getSession({ 
       headers: request.headers 
     })
@@ -66,29 +67,40 @@ export async function POST(request: Request) {
     } = body
 
     // Validate required fields
-    if (!title || !slug || !category) {
+    if (!title || !category) {
       return NextResponse.json(
-        { error: 'Title, slug, and category are required' },
+        { error: 'Title and category are required' },
         { status: 400 }
       )
     }
 
-    // Check if slug already exists
+    let finalSlug = (slug || '')
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9\u0980-\u09FF-]/g, '')
+
+    if (!finalSlug) {
+      finalSlug = title
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, '-')
+        .replace(/[^a-z0-9\u0980-\u09FF-]/g, '') || `course-${Date.now()}`
+    }
+
+    // Check if slug already exists; if so, make it unique
     const existingCourse = await prisma.course.findUnique({
-      where: { slug }
+      where: { slug: finalSlug }
     })
 
     if (existingCourse) {
-      return NextResponse.json(
-        { error: 'A course with this slug already exists' },
-        { status: 400 }
-      )
+      finalSlug = `${finalSlug}-${Date.now().toString().slice(-4)}`
     }
 
     const course = await prisma.course.create({
       data: {
         title,
-        slug,
+        slug: finalSlug,
         description,
         thumbnail,
         price: price || 0,

@@ -61,7 +61,8 @@ export default function CourseDetailsPage() {
       const res = await fetch(`/api/courses/${params.slug}`)
       if (!res.ok) throw new Error('Course not found')
       const courseData = await res.json()
-      setCourse(courseData)
+      const normalizedCourse = courseData?.course || courseData
+      setCourse(normalizedCourse)
 
       if (sessionData?.user) {
         const user = sessionData.user as any

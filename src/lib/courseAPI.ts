@@ -20,7 +20,9 @@ export const courseAPI = {
             const res = await fetch(url.toString());
             if (res.ok) {
                 const data = await res.json();
-                return data;
+                if (Array.isArray(data?.courses) && data.courses.length > 0) {
+                    return data;
+                }
             }
         } catch (err) {
             console.warn('Backend courses fetch failed, trying internal /api/courses fallback:', err);
@@ -45,7 +47,10 @@ export const courseAPI = {
         const baseUrl = getApiBaseUrl();
         try {
             const res = await fetch(`${baseUrl}/courses/${slug}`);
-            if (res.ok) return await res.json();
+            if (res.ok) {
+                const data = await res.json();
+                if (data?.course || data?.title) return data;
+            }
         } catch (err) {
             console.warn('Backend course slug fetch failed, trying internal fallback:', err);
         }

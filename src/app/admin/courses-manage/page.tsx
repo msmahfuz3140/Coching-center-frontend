@@ -57,7 +57,7 @@ export default function AdminCoursesPage() {
     const fetchCourses = async () => {
         try {
             const data = await courseAPI.getAllCourses()
-            setCourses(data.courses || [])
+            setCourses(Array.isArray(data) ? data : (data?.courses || []))
         } catch (error) {
             toast.error('Failed to load courses')
         }

@@ -20,26 +20,24 @@ export default function LoginPage() {
 
     try {
       const normalizedIdentifier = identifier.trim()
-      
-      if (['admin123', 'mahfuz', 'polytechnic', 'polytechniceducationcc@gmail.com'].includes(normalizedIdentifier.toLowerCase())) {
-        await fetch('/api/admin/seed', { method: 'POST' })
-      }
-
       const isEmail = normalizedIdentifier.includes('@')
-      let loginError = null
+      let loginError: any = null
+      let loggedUser: any = null
 
       if (isEmail) {
-        const { error } = await authClient.signIn.email({
+        const result = await authClient.signIn.email({
           email: normalizedIdentifier,
           password,
         })
-        loginError = error
+        loginError = result.error
+        loggedUser = (result.data as any)?.user
       } else {
-        const { error } = await authClient.signIn.username({
+        const result = await authClient.signIn.username({
           username: normalizedIdentifier,
           password,
         })
-        loginError = error
+        loginError = result.error
+        loggedUser = (result.data as any)?.user
 
         if (loginError) {
           const fallbackEmail = `${normalizedIdentifier.toLowerCase()}@coaching.dev`
@@ -49,7 +47,41 @@ export default function LoginPage() {
           })
           if (!retryResult.error) {
             loginError = null
+            loggedUser = (retryResult.data as any)?.user
           }
+        }
+      }
+
+      // If login failed and it is one of the reserved admins, attempt seed fallback and retry once
+      if (
+        loginError &&
+        ['admin123', 'mahfuz', 'polytechnic', 'polytechniceducationcc@gmail.com'].includes(
+          normalizedIdentifier.toLowerCase()
+        )
+      ) {
+        try {
+          await fetch('/api/admin/seed', { method: 'POST' })
+          if (isEmail) {
+            const retryRes = await authClient.signIn.email({
+              email: normalizedIdentifier,
+              password,
+            })
+            if (!retryRes.error) {
+              loginError = null
+              loggedUser = (retryRes.data as any)?.user
+            }
+          } else {
+            const retryRes = await authClient.signIn.username({
+              username: normalizedIdentifier,
+              password,
+            })
+            if (!retryRes.error) {
+              loginError = null
+              loggedUser = (retryRes.data as any)?.user
+            }
+          }
+        } catch {
+          // Keep original error if seed fallback fails
         }
       }
 
@@ -57,9 +89,17 @@ export default function LoginPage() {
         throw new Error(loginError.message || 'Failed to login')
       }
 
-      const { data: sessionData } = await authClient.getSession()
+      // Retrieve user details from response or session
+      let role = loggedUser?.role
+      let isBlocked = loggedUser?.isBlocked
 
-      if (sessionData?.user && (sessionData.user as any).isBlocked) {
+      if (!role) {
+        const { data: sessionData } = await authClient.getSession()
+        role = sessionData?.user?.role
+        isBlocked = (sessionData?.user as any)?.isBlocked
+      }
+
+      if (isBlocked) {
         await authClient.signOut()
         throw new Error('Your account has been blocked by the admin.')
       }
@@ -69,11 +109,11 @@ export default function LoginPage() {
         position: 'top-right',
       })
 
+      const destination = role === 'ADMIN' ? '/admin' : '/dashboard'
       setTimeout(() => {
-        const destination = sessionData?.user?.role === 'ADMIN' ? '/admin' : '/dashboard'
         router.push(destination)
         router.refresh()
-      }, 800)
+      }, 500)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to login. Please try again.', {
         duration: 5000,
@@ -115,12 +155,11 @@ export default function LoginPage() {
                   type="text"
                   required
                   className="appearance-none block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                  placeholder="admin123 or you@example.com"
+                  placeholder="Username or email address"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                 />
               </div>
-              <p className="text-xs text-gray-500 mt-2">Demo admin login: admin123 / admin12321</p>
             </div>
 
             <div>

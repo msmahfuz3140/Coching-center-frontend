@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 // GET /api/courses - Get all published courses (public)
 export async function GET(request: Request) {
   try {
+
     const session = await auth.api.getSession({
       headers: request.headers
     })

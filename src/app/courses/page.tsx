@@ -142,7 +142,7 @@ export default function CoursesPage() {
       const res = await fetch(`/api/courses?${params.toString()}`)
       if (!res.ok) throw new Error('Failed')
       const data = await res.json()
-      setCourses(data || [])
+      setCourses(Array.isArray(data) ? data : (data?.courses || []))
     } catch (error) {
       toast.error('Failed to load courses')
       console.error(error)
@@ -179,7 +179,7 @@ export default function CoursesPage() {
         const res = await fetch(`/api/courses?${params.toString()}`, { signal: controller.signal })
         if (!res.ok) throw new Error('Failed')
         const data = await res.json()
-        setCourses(data || [])
+        setCourses(Array.isArray(data) ? data : (data?.courses || []))
       } catch (error: any) {
         if (error?.name !== 'AbortError') {
           toast.error('Failed to load courses')

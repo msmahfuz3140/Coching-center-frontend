@@ -106,7 +106,7 @@ export default function AdminCoursesPage() {
     total: courses.length,
     published: courses.filter(c => c.isPublished).length,
     draft: courses.filter(c => !c.isPublished).length,
-    students: courses.reduce((a, c) => a + c._count.enrollments, 0),
+    students: courses.reduce((a, c) => a + (c._count?.enrollments || 0), 0),
   }), [courses])
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -323,7 +323,14 @@ export default function AdminCoursesPage() {
               <div className="p-4 sm:p-6 space-y-3 sm:space-y-4">
                 <div>
                   <label className={labelCls}>Course Title *</label>
-                  <input type="text" required value={formData.title} onChange={e => { set('title', e.target.value); if (!editingCourse) set('slug', e.target.value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')) }} className={inputCls} placeholder="e.g., Diploma in Computer Science" />
+                  <input type="text" required value={formData.title} onChange={e => {
+                    const val = e.target.value
+                    set('title', val)
+                    if (!editingCourse) {
+                      const autoSlug = val.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9\u0980-\u09FF-]/g, '')
+                      set('slug', autoSlug)
+                    }
+                  }} className={inputCls} placeholder="e.g., Diploma in Computer Science" />
                 </div>
 
                 <div>
