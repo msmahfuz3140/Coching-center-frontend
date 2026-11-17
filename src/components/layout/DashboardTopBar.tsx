@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
 import NotificationBell from '@/components/NotificationBell'
 import toast from 'react-hot-toast'
+import { PROFILE_IMAGE_UPDATED_EVENT } from '@/lib/authEvents'
 
 export default function DashboardTopBar() {
   const [session, setSession] = useState<any>(null)
@@ -31,6 +32,10 @@ export default function DashboardTopBar() {
 
   useEffect(() => {
     loadSession()
+    const handleProfileUpdate = () => { void loadSession() }
+    window.addEventListener(PROFILE_IMAGE_UPDATED_EVENT, handleProfileUpdate)
+    return () => window.removeEventListener(PROFILE_IMAGE_UPDATED_EVENT, handleProfileUpdate)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const handleLogout = async () => {

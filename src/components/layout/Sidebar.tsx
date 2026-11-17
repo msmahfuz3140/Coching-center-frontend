@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState, useEffect } from 'react'
 import { authClient } from '@/lib/auth-client'
+import { PROFILE_IMAGE_UPDATED_EVENT } from '@/lib/authEvents'
 
 export default function Sidebar() {
   const pathname = usePathname()
@@ -25,6 +26,9 @@ export default function Sidebar() {
 
   useEffect(() => {
     loadSession()
+    const handleProfileUpdate = () => { void loadSession() }
+    window.addEventListener(PROFILE_IMAGE_UPDATED_EVENT, handleProfileUpdate)
+    return () => window.removeEventListener(PROFILE_IMAGE_UPDATED_EVENT, handleProfileUpdate)
   }, [])
 
   useEffect(() => {

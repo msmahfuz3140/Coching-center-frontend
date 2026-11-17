@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import toast from 'react-hot-toast'
+import { PROFILE_IMAGE_UPDATED_EVENT } from '@/lib/authEvents'
 
 type SessionUser = {
   id: string
@@ -72,12 +73,20 @@ export default function ProfilePage() {
       const formData = new FormData()
       formData.append('file', file)
       const res = await fetch('/api/upload/profile', { method: 'POST', body: formData })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({} as { error?: string; imageUrl?: string }))
+
+      if (!res.ok || !data.imageUrl) {
+        throw new Error(data.error || 'Upload failed. Please try again.')
+      }
+
       const { error: updateError } = await authClient.updateUser({ image: data.imageUrl })
       if (updateError) throw new Error(updateError.message || 'Failed to update user profile image')
+
       setUser((prev) => (prev ? { ...prev, image: data.imageUrl } : prev))
       toast.success('Profile picture updated!')
-      router.refresh() // refresh so navbar/sidebar picks up new image
+      // Let the navbar / sidebar / top bar refresh their cached session avatar immediately.
+      window.dispatchEvent(new Event(PROFILE_IMAGE_UPDATED_EVENT))
+      router.refresh() // refresh so server components pick up new image
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Upload failed')
     } finally {

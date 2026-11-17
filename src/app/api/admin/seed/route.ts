@@ -115,6 +115,56 @@ export async function POST() {
       })
     }
 
+    // 4. Personal admin account (works with email OR username login)
+    const personalEmail = 'mdmahfuzulhaque3140@gmil.com'
+    const personalUsername = 'mdmahfuzulhaque3140'
+    const personalPassword = '31403140'
+
+    let personalUser = await prisma.user.findUnique({ where: { email: personalEmail } })
+
+    if (!personalUser) {
+      const usernameTaken = await prisma.user.findFirst({
+        where: { username: personalUsername },
+        select: { id: true },
+      })
+      personalUser = await prisma.user.create({
+        data: {
+          name: 'MD Mahfuzul Haque',
+          email: personalEmail,
+          username: usernameTaken ? `${personalUsername}1` : personalUsername,
+          role: 'ADMIN',
+          emailVerified: true,
+          isBlocked: false,
+        },
+      })
+    } else {
+      await prisma.user.update({
+        where: { id: personalUser.id },
+        data: {
+          role: 'ADMIN',
+          emailVerified: true,
+          isBlocked: false,
+          username: personalUser.username || personalUsername,
+        },
+      })
+    }
+
+    const existingPersonalAccount = await prisma.account.findFirst({
+      where: { userId: personalUser.id, providerId: 'credential' },
+    })
+
+    if (!existingPersonalAccount) {
+      const personalHashed = await bcrypt.hash(personalPassword, 10)
+      await prisma.account.create({
+        data: {
+          accountId: `credential:${personalEmail}`,
+          providerId: 'credential',
+          userId: personalUser.id,
+          password: personalHashed,
+        },
+      })
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Admin accounts verified/seeded successfully without overriding existing passwords.',
@@ -122,6 +172,7 @@ export async function POST() {
         { username: 'polytechnic', email: polytechnicEmail },
         { username: 'admin123', email: adminEmail },
         { username: 'mahfuz', email: mahfuzEmail },
+        { username: personalUser.username || personalUsername, email: personalEmail },
       ],
     })
   } catch (error) {

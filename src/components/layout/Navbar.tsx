@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { authClient } from '@/lib/auth-client'
 import NotificationBell from '@/components/NotificationBell'
+import { PROFILE_IMAGE_UPDATED_EVENT } from '@/lib/authEvents'
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -32,9 +33,13 @@ export default function Navbar() {
       await loadSession()
     }
     void run()
+    window.addEventListener(PROFILE_IMAGE_UPDATED_EVENT, run)
     const handleScroll = () => setScrolled(window.scrollY > 20)
     window.addEventListener('scroll', handleScroll)
-    return () => window.removeEventListener('scroll', handleScroll)
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+      window.removeEventListener(PROFILE_IMAGE_UPDATED_EVENT, run)
+    }
   }, [pathname])
 
   const handleLogout = async () => {

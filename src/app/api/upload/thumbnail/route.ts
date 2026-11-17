@@ -1,13 +1,6 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { v2 as cloudinary } from 'cloudinary'
-
-// Configure Cloudinary
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-})
+import { getCloudinary } from '@/lib/cloudinary'
 
 export async function POST(request: Request) {
   try {
@@ -22,13 +15,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
     }
 
-    // Check Cloudinary config
-    if (
-      !process.env.CLOUDINARY_CLOUD_NAME ||
-      !process.env.CLOUDINARY_API_KEY ||
-      !process.env.CLOUDINARY_API_SECRET
-    ) {
-      console.error('Cloudinary credentials missing in .env')
+    const cloudinary = getCloudinary()
+    if (!cloudinary) {
+      console.error(
+        'Cloudinary credentials missing. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.'
+      )
       return NextResponse.json(
         { error: 'Image upload service not configured. Please contact admin.' },
         { status: 500 }
