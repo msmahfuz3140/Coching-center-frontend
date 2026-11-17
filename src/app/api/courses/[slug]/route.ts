@@ -31,11 +31,17 @@ export async function GET(
             }
           }
         },
+        subjects: {
+          orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }],
+          include: {
+            _count: { select: { videos: true } }
+          }
+        },
         videos: {
-          orderBy: { orderIndex: 'asc' }
+          orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }]
         },
         _count: {
-          select: { enrollments: true }
+          select: { enrollments: true, videos: true }
         }
       }
     })

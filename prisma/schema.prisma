@@ -121,12 +121,32 @@ model Course {
 
   // Relations
   syllabus      Syllabus[]
+  subjects      Subject[]
   videos        Video[]
   enrollments   Enrollment[]
   notices       Notice[]
   notifications Notification[]
 
   @@map("course")
+}
+
+// Subject folders are scoped to a single course (e.g. Math, English, Physics).
+model Subject {
+  id          String   @id @default(cuid()) @map("_id")
+  name        String
+  description String?
+  orderIndex  Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  videos      Video[]
+
+  @@unique([courseId, name])
+  @@index([courseId, orderIndex])
+  @@map("subject")
 }
 
 model Syllabus {
@@ -178,6 +198,12 @@ model Video {
   courseId    String
   course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
+  // Optional subject folder. Null keeps legacy videos working (shown as Uncategorized).
+  subjectId   String?
+  subject     Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([courseId, orderIndex])
+  @@index([subjectId, orderIndex])
   @@map("video")
 }
 

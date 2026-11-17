@@ -56,7 +56,12 @@ export async function GET(request: Request) {
       orderBy: { createdAt: 'desc' }
     })
 
-    return NextResponse.json(courses)
+    // Public, non-personalized list: safe to cache in the browser/CDN for a short time.
+    return NextResponse.json(courses, {
+      headers: {
+        'Cache-Control': 'public, max-age=30, s-maxage=120, stale-while-revalidate=300',
+      },
+    })
   } catch (error) {
     console.error('Error fetching courses:', error)
     return NextResponse.json({ error: 'Failed to fetch courses' }, { status: 500 })

@@ -20,17 +20,20 @@ export async function GET(request: Request) {
 
     const videos = await prisma.video.findMany({
       where: { courseId },
-      orderBy: { orderIndex: 'asc' }
+      orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }],
+      include: {
+        subject: { select: { id: true, name: true } },
+      },
     })
 
-    return NextResponse.json(videos)
+    return NextResponse.json(videos, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('Error fetching videos:', error)
     return NextResponse.json({ error: 'Failed to fetch videos' }, { status: 500 })
   }
 }
 
-// POST /api/admin/videos - Create a video
+// POST /api/admin/videos - Create a video (must belong to a subject folder)
 export async function POST(request: Request) {
   try {
     const session = await auth.api.getSession({ headers: request.headers })
@@ -44,14 +47,46 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { title, description, youtubeUrl, duration, orderIndex, isFree, courseId } = body
+    const { title, description, youtubeUrl, duration, orderIndex, isFree, courseId, subjectId } = body
 
     if (!title || !youtubeUrl || !courseId) {
       return NextResponse.json({ error: 'Title, youtubeUrl, and courseId are required' }, { status: 400 })
     }
 
+    if (!subjectId) {
+      return NextResponse.json(
+        { error: 'Subject folder is required. Create a folder first, then upload the video.' },
+        { status: 400 }
+      )
+    }
+
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { id: true, title: true },
+    })
+    if (!course) {
+      return NextResponse.json({ error: 'Course not found' }, { status: 404 })
+    }
+
+    const subject = await prisma.subject.findFirst({
+      where: { id: subjectId, courseId },
+      select: { id: true, name: true },
+    })
+    if (!subject) {
+      return NextResponse.json({ error: 'Invalid subject folder for this course' }, { status: 400 })
+    }
+
     // Convert YouTube URL to embed format
     const embedUrl = convertToEmbedUrl(youtubeUrl)
+
+    const parsedOrderIndex =
+      orderIndex === undefined || orderIndex === null || orderIndex === ''
+        ? null
+        : Number.parseInt(String(orderIndex), 10)
+    const finalOrderIndex =
+      parsedOrderIndex !== null && Number.isFinite(parsedOrderIndex) && parsedOrderIndex >= 0
+        ? parsedOrderIndex
+        : await prisma.video.count({ where: { courseId, subjectId: subject.id } })
 
     const video = await prisma.video.create({
       data: {
@@ -59,20 +94,20 @@ export async function POST(request: Request) {
         description,
         youtubeUrl: embedUrl,
         duration: duration ? parseInt(duration) : null,
-        orderIndex: orderIndex || 0,
+        orderIndex: finalOrderIndex,
         isFree: isFree || false,
-        courseId
+        courseId,
+        subjectId: subject.id,
       }
     })
 
     // ── Notify enrolled students ──
     try {
-      const course = await prisma.course.findUnique({ where: { id: courseId }, select: { title: true } })
       await notifyEnrolledStudents({
         courseId,
         type: 'video',
         title: '🎬 New Video Added',
-        message: `"${title}" has been added to ${course?.title || 'your course'}`,
+        message: `"${title}" has been added to ${course.title} · ${subject.name}`,
         excludeUserId: session.user.id,
       })
     } catch (notifErr) {
@@ -86,7 +121,7 @@ export async function POST(request: Request) {
   }
 }
 
-// PATCH /api/admin/videos - Update a video
+// PATCH /api/admin/videos - Update a video (including moving it between folders)
 export async function PATCH(request: Request) {
   try {
     const session = await auth.api.getSession({ headers: request.headers })
@@ -100,13 +135,21 @@ export async function PATCH(request: Request) {
     }
 
     const body = await request.json()
-    const { id, title, description, youtubeUrl, duration, orderIndex, isFree } = body
+    const { id, title, description, youtubeUrl, duration, orderIndex, isFree, subjectId } = body
 
     if (!id) {
       return NextResponse.json({ error: 'Video ID is required' }, { status: 400 })
     }
 
-    const updateData: any = {}
+    const existing = await prisma.video.findUnique({
+      where: { id },
+      select: { id: true, courseId: true },
+    })
+    if (!existing) {
+      return NextResponse.json({ error: 'Video not found' }, { status: 404 })
+    }
+
+    const updateData: Record<string, unknown> = {}
     if (title) updateData.title = title
     if (description !== undefined) updateData.description = description
     if (youtubeUrl) updateData.youtubeUrl = convertToEmbedUrl(youtubeUrl)
@@ -114,21 +157,40 @@ export async function PATCH(request: Request) {
     if (orderIndex !== undefined) updateData.orderIndex = orderIndex
     if (isFree !== undefined) updateData.isFree = isFree
 
+    if (subjectId !== undefined) {
+      if (subjectId === null || subjectId === '') {
+        // Legacy / uncategorized videos may keep no folder.
+        updateData.subjectId = null
+      } else {
+        const subject = await prisma.subject.findFirst({
+          where: { id: subjectId, courseId: existing.courseId },
+          select: { id: true },
+        })
+        if (!subject) {
+          return NextResponse.json({ error: 'Invalid subject folder for this course' }, { status: 400 })
+        }
+        updateData.subjectId = subject.id
+      }
+    }
+
     const video = await prisma.video.update({
       where: { id },
       data: updateData
     })
 
+    // ── Notify enrolled students ──
     try {
-      const course = await prisma.course.findUnique({
-        where: { id: video.courseId },
-        select: { title: true },
-      })
+      const [course, subject] = await Promise.all([
+        prisma.course.findUnique({ where: { id: video.courseId }, select: { title: true } }),
+        video.subjectId
+          ? prisma.subject.findUnique({ where: { id: video.subjectId }, select: { name: true } })
+          : Promise.resolve(null),
+      ])
       await notifyEnrolledStudents({
         courseId: video.courseId,
         type: 'video',
         title: '🎬 Video Updated',
-        message: `"${video.title}" was updated in ${course?.title || 'your course'}`,
+        message: `"${video.title}" was updated in ${course?.title || 'your course'}${subject ? ` · ${subject.name}` : ''}`,
         excludeUserId: session.user.id,
       })
     } catch (notifErr) {
