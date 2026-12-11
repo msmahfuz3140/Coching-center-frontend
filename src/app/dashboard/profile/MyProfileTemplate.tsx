@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo } from 'react'
+import React from 'react'
 
 type Tone = 'blue' | 'green' | 'yellow'
 
@@ -28,23 +28,20 @@ export default function MyProfileTemplate({
     studyHours?: string
     achievementsCount?: number
 }) {
-    const initials = useMemo(() => {
-        const n = user?.name || 'User'
-        return n
-            .split(' ')
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((p) => p[0]?.toUpperCase())
-            .join('')
-    }, [user?.name])
+    const initials = (user?.name || 'User')
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((p) => p[0]?.toUpperCase())
+        .join('')
 
-    const createdAtLabel = useMemo(() => {
+    const createdAtLabel = (() => {
         if (!user?.createdAt) return 'N/A'
         const d = typeof user.createdAt === 'string' ? new Date(user.createdAt) : user.createdAt
         return isNaN(d.getTime())
             ? 'N/A'
             : d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-    }, [user?.createdAt])
+    })()
 
     return (
         <>

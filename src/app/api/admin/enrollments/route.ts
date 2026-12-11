@@ -115,13 +115,13 @@ export async function PATCH(request: Request) {
       }
     })
 
-    // ── Notify the student ──
+    // â”€â”€ Notify the student â”€â”€
     try {
       const isApproved = status === 'APPROVED'
       await prisma.notification.create({
         data: {
           type: isApproved ? 'enrollment_approved' : 'enrollment_rejected',
-          title: isApproved ? '✅ Enrollment Approved!' : '❌ Enrollment Rejected',
+          title: isApproved ? 'âœ… Enrollment Approved!' : 'âŒ Enrollment Rejected',
           message: isApproved
             ? `You have been approved for "${updated.course.title}". Start learning now!`
             : `Your enrollment request for "${updated.course.title}" was not approved.${responseMessage ? ` Reason: ${responseMessage}` : ''}`,

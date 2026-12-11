@@ -101,13 +101,13 @@ export async function POST(request: Request) {
       }
     })
 
-    // ── Notify enrolled students ──
+    // â”€â”€ Notify enrolled students â”€â”€
     try {
       await notifyEnrolledStudents({
         courseId,
         type: 'video',
-        title: '🎬 New Video Added',
-        message: `"${title}" has been added to ${course.title} · ${subject.name}`,
+        title: 'ðŸŽ¬ New Video Added',
+        message: `"${title}" has been added to ${course.title} Â· ${subject.name}`,
         excludeUserId: session.user.id,
       })
     } catch (notifErr) {
@@ -178,7 +178,7 @@ export async function PATCH(request: Request) {
       data: updateData
     })
 
-    // ── Notify enrolled students ──
+    // â”€â”€ Notify enrolled students â”€â”€
     try {
       const [course, subject] = await Promise.all([
         prisma.course.findUnique({ where: { id: video.courseId }, select: { title: true } }),
@@ -189,8 +189,8 @@ export async function PATCH(request: Request) {
       await notifyEnrolledStudents({
         courseId: video.courseId,
         type: 'video',
-        title: '🎬 Video Updated',
-        message: `"${video.title}" was updated in ${course?.title || 'your course'}${subject ? ` · ${subject.name}` : ''}`,
+        title: 'ðŸŽ¬ Video Updated',
+        message: `"${video.title}" was updated in ${course?.title || 'your course'}${subject ? ` Â· ${subject.name}` : ''}`,
         excludeUserId: session.user.id,
       })
     } catch (notifErr) {

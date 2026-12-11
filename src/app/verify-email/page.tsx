@@ -4,26 +4,21 @@ import { useState, useEffect, useCallback, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import toast from 'react-hot-toast'
+import { CheckCircle2, Mail, RefreshCw, ShieldCheck } from 'lucide-react'
+
+import AuthShell from '@/components/auth/AuthShell'
 
 function VerifyEmailContent() {
   const [isVerifying, setIsVerifying] = useState(false)
   const [isResending, setIsResending] = useState(false)
   const [verified, setVerified] = useState(false)
-  const [email, setEmail] = useState('')
-  const [otp, setOtp] = useState('')
-  const [resendCooldown, setResendCooldown] = useState(0)
   const router = useRouter()
   const searchParams = useSearchParams()
   const emailParam = searchParams.get('email')
+  const [email, setEmail] = useState(emailParam || '')
+  const [otp, setOtp] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
 
-  // Pre-fill email from query param
-  useEffect(() => {
-    if (emailParam) {
-      setEmail(emailParam)
-    }
-  }, [emailParam])
-
-  // Cooldown timer
   useEffect(() => {
     if (resendCooldown <= 0) return
     const timer = setInterval(() => {
@@ -57,7 +52,8 @@ function VerifyEmailContent() {
       setTimeout(() => router.push('/login'), 2000)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Verification failed', {
-        duration: 5000, position: 'top-right',
+        duration: 5000,
+        position: 'top-right',
       })
     } finally {
       setIsVerifying(false)
@@ -79,11 +75,13 @@ function VerifyEmailContent() {
       }
       setResendCooldown(60)
       toast.success('Verification code sent! Check your email inbox & spam folder.', {
-        duration: 5000, position: 'top-right',
+        duration: 5000,
+        position: 'top-right',
       })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to resend code', {
-        duration: 5000, position: 'top-right',
+        duration: 5000,
+        position: 'top-right',
       })
     } finally {
       setIsResending(false)
@@ -92,39 +90,36 @@ function VerifyEmailContent() {
 
   if (verified) {
     return (
-      <div className="text-center py-12">
-        <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-          <svg className="w-10 h-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Email Verified!</h2>
-        <p className="text-gray-600 mb-6">Your email has been verified successfully. Redirecting to login...</p>
-        <Link href="/login" className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg font-medium hover:from-blue-700 hover:to-indigo-700">
-          Continue to Login
+      <div className="py-6 text-center">
+        <span className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+          <CheckCircle2 className="h-8 w-8" />
+        </span>
+        <h2 className="text-xl font-extrabold text-slate-900">Email verified</h2>
+        <p className="mt-1.5 text-sm text-slate-500">
+          Your account is active. Redirecting you to sign in…
+        </p>
+        <Link href="/login" className="btn-primary mt-6 w-full">
+          Continue to login
         </Link>
       </div>
     )
   }
 
   return (
-    <div className="py-8">
-      <div className="text-center mb-8">
-        <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
-          <svg className="w-10 h-10 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Verify Your Email</h2>
-        <p className="text-gray-600">Enter your email and the 6-digit verification code</p>
+    <form className="space-y-5" onSubmit={handleVerify}>
+      <div className="flex items-start gap-3 rounded-xl border border-brand-100 bg-brand-50 p-3.5">
+        <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+        <p className="text-xs leading-relaxed text-brand-800">
+          Enter your email and the 6-digit code from your inbox. Check spam or promotions if it has not arrived.
+        </p>
       </div>
 
-      <form className="space-y-5" onSubmit={handleVerify}>
-        {/* Email input */}
-        <div>
-          <label htmlFor="verify-email" className="block text-sm font-medium text-gray-700 mb-2">
-            Email Address
-          </label>
+      <div>
+        <label htmlFor="verify-email" className="mb-1.5 block text-xs font-bold text-slate-700">
+          Email address
+        </label>
+        <div className="relative">
+          <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             id="verify-email"
             type="email"
@@ -132,86 +127,87 @@ function VerifyEmailContent() {
             placeholder="Enter your email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+            className="field !pl-10"
           />
         </div>
+      </div>
 
-        {/* OTP input */}
-        <div>
-          <label htmlFor="verify-otp" className="block text-sm font-medium text-gray-700 mb-2">
-            Verification Code
-          </label>
-          <input
-            id="verify-otp"
-            type="text"
-            required
-            maxLength={6}
-            placeholder="• • • • • •"
-            value={otp}
-            onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            className="w-full px-3 py-3 border border-gray-300 rounded-lg text-gray-900 text-center text-2xl tracking-[0.5em] font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-          />
-        </div>
+      <div>
+        <label htmlFor="verify-otp" className="mb-1.5 block text-xs font-bold text-slate-700">
+          Verification code
+        </label>
+        <input
+          id="verify-otp"
+          type="text"
+          required
+          maxLength={6}
+          placeholder="••••••"
+          value={otp}
+          onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          className="field text-center text-2xl font-bold tracking-[0.5em]"
+          inputMode="numeric"
+        />
+      </div>
 
-        {/* Verify button */}
+      <button type="submit" disabled={isVerifying || !email || otp.length !== 6} className="btn-primary w-full">
+        {isVerifying ? (
+          <>
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+            Verifying…
+          </>
+        ) : (
+          <>
+            <ShieldCheck className="h-4 w-4" /> Verify email
+          </>
+        )}
+      </button>
+
+      <div className="space-y-1.5 text-center">
+        <p className="text-xs text-slate-500">Didn&apos;t receive the code?</p>
         <button
-          type="submit"
-          disabled={isVerifying || !email || otp.length !== 6}
-          className="w-full flex justify-center py-3 px-4 border border-transparent text-sm font-semibold rounded-lg text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300"
+          type="button"
+          onClick={handleResend}
+          disabled={isResending || resendCooldown > 0 || !email}
+          className={`inline-flex items-center gap-1.5 text-xs font-bold transition ${
+            resendCooldown > 0 || !email ? 'cursor-not-allowed text-slate-400' : 'text-brand-600 hover:text-brand-700'
+          }`}
         >
-          {isVerifying ? 'Verifying...' : 'Verify Email'}
+          <RefreshCw className={`h-3.5 w-3.5 ${isResending ? 'animate-spin' : ''}`} />
+          {isResending ? 'Sending…' : resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend verification code'}
         </button>
+      </div>
 
-        {/* Resend code with cooldown */}
-        <div className="text-center space-y-2">
-          <p className="text-sm text-gray-500">Didn&apos;t receive the code?</p>
-          <button
-            type="button"
-            onClick={handleResend}
-            disabled={isResending || resendCooldown > 0 || !email}
-            className={`text-sm font-semibold transition-all duration-200 ${
-              resendCooldown > 0 || !email
-                ? 'text-gray-400 cursor-not-allowed'
-                : 'text-blue-600 hover:text-blue-700 hover:underline cursor-pointer'
-            }`}
-          >
-            {isResending ? (
-              'Sending...'
-            ) : resendCooldown > 0 ? (
-              <span className="flex items-center justify-center gap-2">
-                <svg className="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                Resend code in {resendCooldown}s
-              </span>
-            ) : (
-              '🔄 Resend Verification Code'
-            )}
-          </button>
-        </div>
-      </form>
-
-      <div className="mt-6 text-center space-y-2">
-        <Link href="/login" className="text-blue-600 hover:text-blue-500 font-medium text-sm">
-          Back to Login
+      <div className="flex items-center justify-center gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
+        <Link href="/login" className="font-semibold text-brand-600 transition hover:text-brand-700">
+          Back to login
         </Link>
-        <span className="text-gray-300 mx-2">|</span>
-        <Link href="/register" className="text-blue-600 hover:text-blue-500 font-medium text-sm">
-          Create New Account
+        <span className="text-slate-300">|</span>
+        <Link href="/register" className="font-semibold text-brand-600 transition hover:text-brand-700">
+          Create an account
         </Link>
       </div>
-    </div>
+    </form>
   )
 }
 
 export default function VerifyEmailPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-indigo-50 px-4">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl p-8 md:p-10 border border-gray-100">
-        <Suspense fallback={<div className="text-center py-12"><p className="text-gray-600">Loading...</p></div>}>
-          <VerifyEmailContent />
-        </Suspense>
-      </div>
-    </div>
+    <AuthShell
+      eyebrow="One last step"
+      title="Verify your email"
+      subtitle="Confirm your email address to unlock your PECC LMS account."
+    >
+      <Suspense
+        fallback={
+          <div className="space-y-4">
+            <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
+            <div className="h-11 animate-pulse rounded-xl bg-slate-100" />
+            <div className="h-11 animate-pulse rounded-xl bg-slate-100" />
+          </div>
+        }
+      >
+        <VerifyEmailContent />
+      </Suspense>
+    </AuthShell>
   )
 }

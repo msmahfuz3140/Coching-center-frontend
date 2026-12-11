@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
+// Responses vary per user (video sanitization), so cache privately and briefly.
+const PRIVATE_CACHE = { 'Cache-Control': 'private, max-age=15, must-revalidate' }
+
 // GET /api/courses/[slug] - Get public course details
 export async function GET(
   request: Request,
@@ -89,10 +92,13 @@ export async function GET(
           description: v.isFree ? v.description : null,
         }))
 
-        return NextResponse.json({
-          ...course,
-          videos: sanitizedVideos,
-        })
+        return NextResponse.json(
+          {
+            ...course,
+            videos: sanitizedVideos,
+          },
+          { headers: PRIVATE_CACHE }
+        )
       }
     }
 
@@ -103,14 +109,17 @@ export async function GET(
         youtubeUrl: v.isFree ? v.youtubeUrl : '',
         description: v.isFree ? v.description : null,
       }))
-      return NextResponse.json({
-        ...course,
-        videos: sanitizedVideos,
-      })
+      return NextResponse.json(
+        {
+          ...course,
+          videos: sanitizedVideos,
+        },
+        { headers: PRIVATE_CACHE }
+      )
     }
 
 
-    return NextResponse.json(course)
+    return NextResponse.json(course, { headers: PRIVATE_CACHE })
   } catch (error) {
 
     console.error('Error fetching course:', error)

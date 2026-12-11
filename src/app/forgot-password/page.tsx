@@ -3,12 +3,16 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
+import { ArrowLeft, AtSign, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react'
+
+import AuthShell from '@/components/auth/AuthShell'
 
 export default function ForgotPasswordPage() {
   const [identifier, setIdentifier] = useState('')
   const [targetEmail, setTargetEmail] = useState('')
   const [otp, setOtp] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [step, setStep] = useState<'email' | 'reset'>('email')
   const [isLoading, setIsLoading] = useState(false)
 
@@ -80,61 +84,77 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-indigo-50 px-4 py-12">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl p-8 border border-gray-100">
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.75 5.75L8 20l-2-2 1.25-1.25A6 6 0 0115 7z" />
-            </svg>
-          </div>
-          <h2 className="text-3xl font-bold text-gray-900 mb-2">Reset Password</h2>
-          <p className="text-gray-600 text-sm">
-            {step === 'email'
-              ? 'Enter your email, phone number, or username to recover your account.'
-              : 'Enter the 6-digit verification code and your new password.'}
-          </p>
-        </div>
-
-        {step === 'email' ? (
-          <form className="space-y-6" onSubmit={handleSendCode}>
-            <div>
-              <label htmlFor="identifier" className="block text-sm font-medium text-gray-700 mb-2">
-                Email / Phone / Username
-              </label>
+    <AuthShell
+      eyebrow="Account recovery"
+      title={step === 'email' ? 'Reset your password' : 'Choose a new password'}
+      subtitle={
+        step === 'email'
+          ? 'Enter your email, phone number, or username to recover your account.'
+          : 'Enter the 6-digit verification code we sent you and your new password.'
+      }
+      footer={
+        <p>
+          Remembered it?{' '}
+          <Link href="/login" className="font-bold text-brand-600 transition hover:text-brand-700">
+            Back to sign in
+          </Link>
+        </p>
+      }
+    >
+      {step === 'email' ? (
+        <form className="space-y-5" onSubmit={handleSendCode}>
+          <div>
+            <label htmlFor="identifier" className="mb-1.5 block text-xs font-bold text-slate-700">
+              Email / phone / username
+            </label>
+            <div className="relative">
+              <AtSign className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 id="identifier"
                 type="text"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="field !pl-10"
                 placeholder="you@example.com or 017xxxxxxxx"
                 autoComplete="username"
               />
-              <p className="text-xs text-gray-500 mt-1.5">
-                Enter the email, phone number or username you used to register.
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-400">
+              Use the email, phone number or username you registered with.
+            </p>
+          </div>
+
+          <button type="submit" disabled={isLoading} className="btn-primary w-full">
+            {isLoading ? (
+              <>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                Sending code…
+              </>
+            ) : (
+              <>
+                <Mail className="h-4 w-4" /> Send reset code
+              </>
+            )}
+          </button>
+        </form>
+      ) : (
+        <form className="space-y-5" onSubmit={handleResetPassword}>
+          {targetEmail && (
+            <div className="flex items-start gap-3 rounded-xl border border-brand-100 bg-brand-50 p-3.5">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+              <p className="text-xs leading-relaxed text-brand-800">
+                Reset code sent for <span className="font-bold">{targetEmail}</span>. Check your inbox and spam folder.
               </p>
             </div>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-3 px-4 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold hover:from-blue-700 hover:to-indigo-700 transition duration-200 disabled:opacity-50"
-            >
-              {isLoading ? 'Sending Code...' : 'Send Reset Code'}
-            </button>
-          </form>
-        ) : (
-          <form className="space-y-6" onSubmit={handleResetPassword}>
-            {targetEmail && (
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-800">
-                Reset code sent for: <span className="font-semibold">{targetEmail}</span>
-              </div>
-            )}
-            <div>
-              <label htmlFor="otp" className="block text-sm font-medium text-gray-700 mb-2">
-                6-Digit Reset Code (OTP)
-              </label>
+          )}
+
+          <div>
+            <label htmlFor="otp" className="mb-1.5 block text-xs font-bold text-slate-700">
+              6-digit reset code
+            </label>
+            <div className="relative">
+              <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 id="otp"
                 type="text"
@@ -142,52 +162,64 @@ export default function ForgotPasswordPage() {
                 maxLength={6}
                 value={otp}
                 onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-900 text-center tracking-widest text-lg font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="field !pl-10 text-center text-lg font-bold tracking-[0.4em]"
                 placeholder="123456"
                 autoFocus
+                inputMode="numeric"
               />
             </div>
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-                New Password
-              </label>
+          </div>
+
+          <div>
+            <label htmlFor="password" className="mb-1.5 block text-xs font-bold text-slate-700">
+              New password
+            </label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 id="password"
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 required
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="field !pl-10 !pr-11"
                 placeholder="At least 6 characters"
                 autoComplete="new-password"
               />
-            </div>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-3 px-4 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold hover:from-blue-700 hover:to-indigo-700 transition duration-200 disabled:opacity-50"
-            >
-              {isLoading ? 'Resetting Password...' : 'Reset Password'}
-            </button>
-            <div className="text-center pt-2">
               <button
                 type="button"
-                onClick={() => setStep('email')}
-                className="text-xs text-gray-500 hover:text-blue-600 underline"
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 transition hover:text-slate-600"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
-                ← Back to enter another email or phone
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-          </form>
-        )}
+          </div>
 
-        <div className="text-center mt-6">
-          <Link href="/login" className="font-medium text-blue-600 hover:text-blue-500">
-            Back to sign in
-          </Link>
-        </div>
-      </div>
-    </div>
+          <button type="submit" disabled={isLoading} className="btn-primary w-full">
+            {isLoading ? (
+              <>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                Resetting password…
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="h-4 w-4" /> Reset password
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStep('email')}
+            className="inline-flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-slate-700"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Use a different account
+          </button>
+        </form>
+      )}
+    </AuthShell>
   )
 }

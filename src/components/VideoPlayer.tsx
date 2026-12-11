@@ -117,6 +117,8 @@ export default function VideoPlayer({ video, hasAccess }: VideoPlayerProps) {
         ) : (
           <>
             {!showVideo && (
+              // Decorative poster under the player; a plain img avoids an extra layout wrapper.
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={`https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`}
                 alt=""

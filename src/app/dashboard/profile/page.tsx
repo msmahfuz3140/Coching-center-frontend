@@ -1,11 +1,38 @@
 'use client'
 
-import React, { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { authClient } from '@/lib/auth-client'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import toast from 'react-hot-toast'
+import StatCard from '@/components/ui/StatCard'
+import Avatar from '@/components/ui/Avatar'
+import { Skeleton, SkeletonStats } from '@/components/ui/Skeleton'
+import { cn } from '@/lib/cn'
 import { PROFILE_IMAGE_UPDATED_EVENT } from '@/lib/authEvents'
+import {
+  BadgeCheck,
+  Bell,
+  BookOpen,
+  Camera,
+  CheckCircle2,
+  ClipboardList,
+  Compass,
+  Crown,
+  GraduationCap,
+  Info,
+  KeyRound,
+  Loader2,
+  Mail,
+  Megaphone,
+  Pencil,
+  ShieldCheck,
+  Sparkles,
+  UserRound,
+  Users,
+  X,
+} from 'lucide-react'
 
 type SessionUser = {
   id: string
@@ -84,9 +111,8 @@ export default function ProfilePage() {
 
       setUser((prev) => (prev ? { ...prev, image: data.imageUrl } : prev))
       toast.success('Profile picture updated!')
-      // Let the navbar / sidebar / top bar refresh their cached session avatar immediately.
       window.dispatchEvent(new Event(PROFILE_IMAGE_UPDATED_EVENT))
-      router.refresh() // refresh so server components pick up new image
+      router.refresh()
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Upload failed')
     } finally {
@@ -109,16 +135,13 @@ export default function ProfilePage() {
 
         const role = (data.user as SessionUser).role
         if (role === 'ADMIN') {
-          // load admin stats
           const res = await fetch('/api/admin/stats')
           const d = await res.json()
           if (d.success) setAdminStats(d.stats)
         } else {
-          // load enrollment stats
           const res = await fetch('/api/enrollments')
           const d = await res.json()
-          // API returns array directly
-          const enrollments: { status: string }[] = Array.isArray(d) ? d : (d.enrollments || [])
+          const enrollments: { status: string }[] = Array.isArray(d) ? d : d.enrollments || []
           setEnrollmentStats({
             enrolledCount: enrollments.filter((e) => e.status === 'APPROVED').length,
             completedCount: enrollments.filter((e) => e.status === 'COMPLETED').length,
@@ -141,23 +164,11 @@ export default function ProfilePage() {
     init()
   }, [router])
 
-  const initials = useMemo(() => {
-    const n = user?.name || 'User'
-    return n
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase())
-      .join('')
-  }, [user?.name])
-
-  const createdAtLabel = useMemo(() => {
+  const createdAtLabel = (() => {
     if (!user?.createdAt) return 'N/A'
     const d = typeof user.createdAt === 'string' ? new Date(user.createdAt) : user.createdAt
-    return isNaN(d.getTime())
-      ? 'N/A'
-      : d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-  }, [user?.createdAt])
+    return isNaN(d.getTime()) ? 'N/A' : d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+  })()
 
   const isAdmin = user?.role === 'ADMIN'
 
@@ -169,7 +180,7 @@ export default function ProfilePage() {
     const trimmedUsername = editUsername.trim().toLowerCase()
     if (trimmedUsername) {
       if (!/^[a-zA-Z0-9_]{3,20}$/.test(trimmedUsername)) {
-        toast.error('Username must be 3-20 characters long and contain only letters, numbers, or underscores.')
+        toast.error('Username must be 3-20 characters and contain only letters, numbers, or underscores.')
         return
       }
     }
@@ -177,7 +188,7 @@ export default function ProfilePage() {
     try {
       const { error: updateError } = await authClient.updateUser({
         name: editName.trim(),
-        username: trimmedUsername || null
+        username: trimmedUsername || null,
       })
       if (updateError) throw new Error(updateError.message || 'Update failed')
       setUser((prev) => (prev ? { ...prev, name: editName.trim(), username: trimmedUsername || null } : prev))
@@ -207,7 +218,7 @@ export default function ProfilePage() {
     try {
       const { error } = await authClient.changePassword({
         currentPassword: oldPassword,
-        newPassword: newPassword,
+        newPassword,
         revokeOtherSessions: false,
       })
       if (error) {
@@ -229,8 +240,19 @@ export default function ProfilePage() {
   if (isLoading) {
     return (
       <DashboardLayout>
-        <div className="flex items-center justify-center py-20">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+        <div className="space-y-6">
+          <Skeleton className="h-56 rounded-3xl" />
+          <SkeletonStats count={4} />
+          <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+            <div className="space-y-6">
+              <Skeleton className="h-72 rounded-2xl" />
+              <Skeleton className="h-56 rounded-2xl" />
+            </div>
+            <div className="space-y-6">
+              <Skeleton className="h-40 rounded-2xl" />
+              <Skeleton className="h-64 rounded-2xl" />
+            </div>
+          </div>
         </div>
       </DashboardLayout>
     )
@@ -238,59 +260,55 @@ export default function ProfilePage() {
 
   if (!user) return null
 
+  const quickActions = isAdmin
+    ? [
+        { href: '/admin/users', label: 'Manage users', text: 'View and manage students', icon: Users, tone: 'text-brand-600 bg-brand-50' },
+        { href: '/admin/courses', label: 'Manage courses', text: 'Create and edit courses', icon: BookOpen, tone: 'text-violet-600 bg-violet-50' },
+        { href: '/admin/enrollments', label: 'Enrollments', text: 'Approve or reject requests', icon: CheckCircle2, tone: 'text-emerald-600 bg-emerald-50' },
+        { href: '/admin/notices', label: 'Notices', text: 'Post announcements', icon: Megaphone, tone: 'text-amber-600 bg-amber-50' },
+      ]
+    : [
+        { href: '/dashboard/courses', label: 'My courses', text: 'View enrolled courses', icon: BookOpen, tone: 'text-brand-600 bg-brand-50' },
+        { href: '/dashboard/assignments', label: 'Assignments', text: 'Check syllabus topics', icon: ClipboardList, tone: 'text-violet-600 bg-violet-50' },
+        { href: '/dashboard/notifications', label: 'Notifications', text: 'Course updates and alerts', icon: Bell, tone: 'text-rose-600 bg-rose-50' },
+        { href: '/courses', label: 'Browse courses', text: 'Explore the catalogue', icon: Compass, tone: 'text-emerald-600 bg-emerald-50' },
+      ]
+
   return (
     <DashboardLayout>
-      <div className="space-y-6 max-w-5xl mx-auto">
-        {/* Hero Banner */}
-        <div
-          className="rounded-2xl p-8 text-white shadow-xl relative overflow-hidden"
-          style={{
-            background: isAdmin
-              ? 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #1d4ed8 100%)'
-              : 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 60%, #38bdf8 100%)',
-          }}
-        >
-          {/* decorative circles */}
-          <div className="absolute -top-10 -right-10 w-48 h-48 rounded-full opacity-10 bg-white" />
-          <div className="absolute -bottom-16 -left-8 w-64 h-64 rounded-full opacity-5 bg-white" />
+      <div className="space-y-5 sm:space-y-6">
+        {/* Hero */}
+        <section className="relative overflow-hidden rounded-2xl border border-white/10 text-white shadow-[0_24px_60px_-30px_rgba(15,23,42,.75)] sm:rounded-3xl">
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(120deg, #0b1220 0%, #14245c 46%, #3b2fb8 100%)' }} />
+          <div className="pointer-events-none absolute inset-0 bg-grid opacity-[0.12]" />
+          <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-cyan-400/20 blur-3xl" />
 
-          <div className="relative flex flex-col sm:flex-row items-start sm:items-center gap-6">
-            {/* Avatar with upload on hover */}
+          <div className="relative flex flex-col gap-6 px-5 py-6 sm:flex-row sm:items-center sm:px-8 sm:py-8">
             <div
-              className="relative w-24 h-24 flex-shrink-0 cursor-pointer"
+              className="relative h-24 w-24 shrink-0 cursor-pointer"
               onMouseEnter={() => setIsHoveringAvatar(true)}
               onMouseLeave={() => setIsHoveringAvatar(false)}
               onClick={() => !isUploadingImage && fileInputRef.current?.click()}
               title="Click to change profile picture"
             >
-              {/* Avatar circle */}
-              <div className="w-24 h-24 rounded-full border-4 border-white/40 bg-white/20 flex items-center justify-center text-3xl font-black shadow-lg overflow-hidden">
+              <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-white/25 bg-white/10 shadow-lg">
                 {isUploadingImage ? (
-                  <div className="w-8 h-8 border-3 border-white border-t-transparent rounded-full animate-spin" />
-                ) : user.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={user.image} alt="avatar" className="w-full h-full rounded-full object-cover" />
+                  <div className="flex h-full w-full items-center justify-center">
+                    <Loader2 className="h-7 w-7 animate-spin text-white" />
+                  </div>
                 ) : (
-                  <span>{initials}</span>
+                  <Avatar src={user.image} name={user.name} size="xl" className="!h-full !w-full !text-2xl" />
                 )}
               </div>
-
-              {/* Hover overlay with camera icon */}
               <div
-                className="absolute inset-0 rounded-full flex flex-col items-center justify-center transition-all duration-200"
-                style={{
-                  background: isHoveringAvatar && !isUploadingImage ? 'rgba(0,0,0,0.55)' : 'transparent',
-                  opacity: isHoveringAvatar && !isUploadingImage ? 1 : 0,
-                }}
+                className={cn(
+                  'absolute inset-0 flex flex-col items-center justify-center rounded-full transition-opacity',
+                  isHoveringAvatar && !isUploadingImage ? 'bg-slate-950/55 opacity-100' : 'opacity-0'
+                )}
               >
-                <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span className="text-white text-xs font-semibold mt-1">Change</span>
+                <Camera className="h-6 w-6 text-white" />
+                <span className="mt-0.5 text-[10px] font-semibold text-white">Change</span>
               </div>
-
-              {/* Hidden file input */}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -300,266 +318,190 @@ export default function ProfilePage() {
               />
             </div>
 
-            {/* Info */}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-2xl sm:text-3xl font-bold">{user.name || 'User'}</h1>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{user.name || 'User'}</h1>
                 <span
-                  className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                    isAdmin ? 'bg-amber-400 text-amber-900' : 'bg-blue-200 text-blue-900'
-                  }`}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold',
+                    isAdmin ? 'bg-amber-400/20 text-amber-200 ring-1 ring-amber-300/30' : 'bg-brand-400/20 text-brand-100 ring-1 ring-brand-300/30'
+                  )}
                 >
-                  {isAdmin ? '👑 ADMIN' : '🎓 STUDENT'}
+                  {isAdmin ? <Crown className="h-3 w-3" /> : <GraduationCap className="h-3 w-3" />}
+                  {isAdmin ? 'ADMIN' : 'STUDENT'}
                 </span>
                 {user.emailVerified && (
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-400/20 text-green-200 border border-green-400/30">
-                    ✓ Verified
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2.5 py-1 text-[10px] font-bold text-emerald-200 ring-1 ring-emerald-300/30">
+                    <BadgeCheck className="h-3 w-3" /> Verified
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-blue-100 text-sm break-all">
-                {user.username ? `@${user.username} • ` : ''}{user.email}
+              <p className="mt-1.5 break-all text-sm text-slate-300">
+                {user.username ? `@${user.username} · ` : ''}
+                {user.email}
               </p>
-              <p className="mt-1 text-blue-200 text-xs">📅 Member since {createdAtLabel}</p>
+              <p className="mt-1 text-xs text-slate-400">Member since {createdAtLabel}</p>
             </div>
 
-            {/* Edit button */}
             <button
-              onClick={() => setIsEditing(true)}
               type="button"
-              className="flex items-center gap-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white px-4 py-2 text-sm font-semibold transition-all"
+              onClick={() => setIsEditing(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
             >
-              ✏️ Edit Profile
+              <Pencil className="h-4 w-4" /> Edit profile
             </button>
           </div>
-        </div>
+        </section>
 
-        {/* Stats Row */}
+        {/* Stats */}
         {isAdmin ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[
-              { label: 'Total Users', value: adminStats?.totalUsers ?? 0, color: 'from-blue-500 to-blue-600', icon: '👥' },
-              { label: 'Total Courses', value: adminStats?.totalCourses ?? 0, color: 'from-purple-500 to-purple-600', icon: '📚' },
-              { label: 'Total Enrollments', value: adminStats?.totalEnrollments ?? 0, color: 'from-emerald-500 to-emerald-600', icon: '✅' },
-              { label: 'Pending Requests', value: adminStats?.pendingEnrollments ?? 0, color: 'from-amber-500 to-orange-500', icon: '⏳' },
-            ].map((s) => (
-              <div key={s.label} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 text-center">
-                <div className={`inline-flex w-12 h-12 rounded-xl bg-gradient-to-br ${s.color} items-center justify-center text-2xl mb-3 shadow-md`}>
-                  {s.icon}
-                </div>
-                <p className="text-3xl font-bold text-gray-900">{s.value}</p>
-                <p className="text-sm text-gray-500 mt-1">{s.label}</p>
-              </div>
-            ))}
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <StatCard label="Total users" value={adminStats?.totalUsers ?? 0} icon={<Users className="h-5 w-5" />} tone="brand" />
+            <StatCard label="Total courses" value={adminStats?.totalCourses ?? 0} icon={<BookOpen className="h-5 w-5" />} tone="violet" />
+            <StatCard label="Enrollments" value={adminStats?.totalEnrollments ?? 0} icon={<CheckCircle2 className="h-5 w-5" />} tone="emerald" />
+            <StatCard label="Pending requests" value={adminStats?.pendingEnrollments ?? 0} icon={<ClipboardList className="h-5 w-5" />} tone="amber" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {[
-              { label: 'Active Courses', value: enrollmentStats.enrolledCount, color: 'from-blue-500 to-blue-600', icon: '📘' },
-              { label: 'Unread Notifications', value: unreadNotifications, color: 'from-red-500 to-rose-600', icon: '🔔' },
-              { label: 'Pending Enrollment', value: enrollmentStats.pendingCount, color: 'from-amber-500 to-orange-500', icon: '⏳' },
-            ].map((s) => (
-              <div key={s.label} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 text-center">
-                <div className={`inline-flex w-12 h-12 rounded-xl bg-gradient-to-br ${s.color} items-center justify-center text-2xl mb-3 shadow-md`}>
-                  {s.icon}
-                </div>
-                <p className="text-3xl font-bold text-gray-900">{s.value}</p>
-                <p className="text-sm text-gray-500 mt-1">{s.label}</p>
-              </div>
-            ))}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatCard label="Active courses" value={enrollmentStats.enrolledCount} icon={<BookOpen className="h-5 w-5" />} tone="brand" />
+            <StatCard label="Unread notifications" value={unreadNotifications} icon={<Bell className="h-5 w-5" />} tone="rose" />
+            <StatCard label="Pending enrollment" value={enrollmentStats.pendingCount} icon={<ClipboardList className="h-5 w-5" />} tone="amber" />
           </div>
         )}
 
-        {/* Main Content Grid */}
         <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
           {/* Left column */}
           <div className="space-y-6">
-            {/* Account Info */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-              <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                <span className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-base">ℹ️</span>
-                Account Information
+            <div className="card-surface p-5 sm:p-6">
+              <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                  <Info className="h-4 w-4" />
+                </span>
+                Account information
               </h2>
-              <div className="divide-y divide-gray-100">
+              <dl className="divide-y divide-slate-100">
                 {[
-                  { label: 'Full Name', value: user.name || '—' },
+                  { label: 'Full name', value: user.name || '—' },
                   { label: 'Username', value: user.username ? `@${user.username}` : 'Not set' },
-                  { label: 'Email Address', value: user.email || '—' },
+                  { label: 'Email address', value: user.email || '—' },
                   { label: 'Role', value: isAdmin ? 'Administrator' : 'Student' },
-                  { label: 'Email Verified', value: user.emailVerified ? '✅ Yes' : '❌ No' },
-                  { label: 'Member Since', value: createdAtLabel },
+                  { label: 'Email verified', value: user.emailVerified ? 'Yes' : 'No' },
+                  { label: 'Member since', value: createdAtLabel },
                 ].map((row) => (
-                  <div key={row.label} className="py-3 flex items-center justify-between gap-4">
-                    <span className="text-sm text-gray-500 font-medium w-40 flex-shrink-0">{row.label}</span>
-                    <span className="text-sm text-gray-900 font-semibold text-right break-all">{row.value}</span>
+                  <div key={row.label} className="flex items-center justify-between gap-4 py-3">
+                    <dt className="w-36 shrink-0 text-xs font-semibold text-slate-500">{row.label}</dt>
+                    <dd className="break-all text-right text-sm font-semibold text-slate-900">{row.value}</dd>
                   </div>
                 ))}
-              </div>
+              </dl>
             </div>
 
             {!isAdmin && (
-              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                    <span className="w-8 h-8 rounded-lg bg-red-100 flex items-center justify-center text-base">🔔</span>
-                    Notifications
+              <div className="card-surface p-5 sm:p-6">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
+                      <Bell className="h-4 w-4" />
+                    </span>
+                    Recent notifications
                     {unreadNotifications > 0 && (
-                      <span className="px-2 py-0.5 bg-red-500 text-white text-xs font-bold rounded-full">
-                        {unreadNotifications} unread
+                      <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                        {unreadNotifications}
                       </span>
                     )}
                   </h2>
-                  <a href="/dashboard/notifications" className="text-sm font-semibold text-blue-600 hover:text-blue-700">
+                  <Link href="/dashboard/notifications" className="text-xs font-bold text-brand-600 transition hover:text-brand-700">
                     View all
-                  </a>
+                  </Link>
                 </div>
                 {recentNotifications.length === 0 ? (
-                  <p className="text-sm text-gray-500">No notifications yet.</p>
+                  <p className="text-sm text-slate-500">No notifications yet.</p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     {recentNotifications.map((n) => (
-                      <a
+                      <Link
                         key={n.id}
                         href="/dashboard/notifications"
-                        className={`block p-3 rounded-xl border transition-colors ${
-                          !n.isRead ? 'bg-blue-50 border-blue-100' : 'border-gray-100 hover:bg-gray-50'
-                        }`}
+                        className={cn(
+                          'block rounded-xl border p-3.5 transition-colors',
+                          !n.isRead ? 'border-brand-100 bg-brand-50' : 'border-slate-100 hover:bg-slate-50'
+                        )}
                       >
-                        <p className={`text-sm font-semibold ${!n.isRead ? 'text-gray-900' : 'text-gray-600'}`}>{n.title}</p>
-                        <p className="text-xs text-gray-500 mt-1 line-clamp-2">{n.message}</p>
-                      </a>
+                        <p className={cn('text-sm font-semibold', !n.isRead ? 'text-slate-900' : 'text-slate-600')}>{n.title}</p>
+                        <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{n.message}</p>
+                      </Link>
                     ))}
                   </div>
                 )}
               </div>
             )}
 
-            {/* Quick Actions */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-              <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                <span className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center text-base">⚡</span>
-                Quick Actions
+            <div className="card-surface p-5 sm:p-6">
+              <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                Quick actions
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {isAdmin ? (
-                  <>
-                    <a href="/admin/users" className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:border-blue-300 hover:bg-blue-50 transition-all group">
-                      <span className="text-xl">👥</span>
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800 group-hover:text-blue-700">Manage Users</p>
-                        <p className="text-xs text-gray-500">View & manage students</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {quickActions.map((action) => {
+                  const Icon = action.icon
+                  return (
+                    <Link
+                      key={action.href}
+                      href={action.href}
+                      className="group flex items-center gap-3 rounded-xl border border-slate-200 p-4 transition hover:border-brand-200 hover:bg-brand-50/40"
+                    >
+                      <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', action.tone)}>
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-800 transition group-hover:text-brand-700">{action.label}</p>
+                        <p className="truncate text-xs text-slate-500">{action.text}</p>
                       </div>
-                    </a>
-                    <a href="/admin/courses" className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:border-blue-300 hover:bg-blue-50 transition-all group">
-                      <span className="text-xl">📚</span>
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800 group-hover:text-blue-700">Manage Courses</p>
-                        <p className="text-xs text-gray-500">Create & edit courses</p>
-                      </div>
-                    </a>
-                    <a href="/admin/enrollments" className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:border-amber-300 hover:bg-amber-50 transition-all group">
-                      <span className="text-xl">✅</span>
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800 group-hover:text-amber-700">Enrollments</p>
-                        <p className="text-xs text-gray-500">Approve/reject requests</p>
-                      </div>
-                    </a>
-                    <a href="/admin/notices" className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:border-green-300 hover:bg-green-50 transition-all group">
-                      <span className="text-xl">📢</span>
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800 group-hover:text-green-700">Notices</p>
-                        <p className="text-xs text-gray-500">Post announcements</p>
-                      </div>
-                    </a>
-                  </>
-                ) : (
-                  <>
-                    <a href="/dashboard/courses" className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:border-blue-300 hover:bg-blue-50 transition-all group">
-                      <span className="text-xl">📘</span>
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800 group-hover:text-blue-700">My Courses</p>
-                        <p className="text-xs text-gray-500">View enrolled courses</p>
-                      </div>
-                    </a>
-                    <a href="/dashboard/assignments" className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:border-purple-300 hover:bg-purple-50 transition-all group">
-                      <span className="text-xl">📝</span>
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800 group-hover:text-purple-700">Assignments</p>
-                        <p className="text-xs text-gray-500">Check your tasks</p>
-                      </div>
-                    </a>
-                    <a href="/dashboard/notifications" className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:border-red-300 hover:bg-red-50 transition-all group">
-                      <span className="text-xl">🔔</span>
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800 group-hover:text-red-700">
-                          Notifications
-                          {unreadNotifications > 0 && (
-                            <span className="ml-2 px-1.5 py-0.5 bg-red-500 text-white text-[10px] rounded-full">
-                              {unreadNotifications}
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-xs text-gray-500">Course updates & alerts</p>
-                      </div>
-                    </a>
-                    <a href="/dashboard/notices" className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:border-amber-300 hover:bg-amber-50 transition-all group">
-                      <span className="text-xl">🔔</span>
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800 group-hover:text-amber-700">Notices</p>
-                        <p className="text-xs text-gray-500">View announcements</p>
-                      </div>
-                    </a>
-                    <a href="/courses" className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:border-green-300 hover:bg-green-50 transition-all group">
-                      <span className="text-xl">🔍</span>
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800 group-hover:text-green-700">Browse Courses</p>
-                        <p className="text-xs text-gray-500">Explore new courses</p>
-                      </div>
-                    </a>
-                  </>
-                )}
+                    </Link>
+                  )
+                })}
               </div>
             </div>
           </div>
 
           {/* Right column */}
           <div className="space-y-6">
-            {/* Security */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-              <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                <span className="w-8 h-8 rounded-lg bg-red-100 flex items-center justify-center text-base">🔒</span>
+            <div className="card-surface p-5 sm:p-6">
+              <h2 className="mb-2 flex items-center gap-2 text-base font-bold text-slate-900">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
+                  <ShieldCheck className="h-4 w-4" />
+                </span>
                 Security
               </h2>
-              <p className="text-sm text-gray-500 mb-4">Keep your account secure by updating your password regularly.</p>
+              <p className="mb-4 text-sm leading-relaxed text-slate-500">
+                Keep your account secure by updating your password regularly.
+              </p>
               <button
-                onClick={() => setIsChangingPassword(true)}
                 type="button"
-                className="w-full py-2.5 rounded-xl border border-red-200 text-red-600 font-semibold text-sm hover:bg-red-50 transition-all"
+                onClick={() => setIsChangingPassword(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-50"
               >
-                🔑 Change Password
+                <KeyRound className="h-4 w-4" /> Change password
               </button>
             </div>
 
-            {/* Role Badge */}
-            <div
-              className="rounded-2xl p-6 text-white"
-              style={{
-                background: isAdmin
-                  ? 'linear-gradient(135deg, #1e293b, #1e3a8a)'
-                  : 'linear-gradient(135deg, #1e3a8a, #2563eb)',
-              }}
-            >
-              <div className="text-center">
-                <div className="text-5xl mb-3">{isAdmin ? '👑' : '🎓'}</div>
-                <h3 className="text-xl font-bold">{isAdmin ? 'Administrator' : 'Student'}</h3>
-                <p className="text-blue-200 text-sm mt-2">
+            <div className="relative overflow-hidden rounded-2xl bg-slate-950 p-6 text-white">
+              <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-brand-500/25 blur-2xl" />
+              <div className="relative text-center">
+                <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-white/10">
+                  {isAdmin ? <Crown className="h-7 w-7 text-amber-300" /> : <GraduationCap className="h-7 w-7 text-brand-300" />}
+                </span>
+                <h3 className="text-lg font-bold">{isAdmin ? 'Administrator' : 'Student'}</h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-400">
                   {isAdmin
                     ? 'You have full access to manage the coaching center platform.'
                     : 'You are enrolled as a student in the coaching center.'}
                 </p>
-                <div className="mt-4 pt-4 border-t border-white/20">
-                  <p className="text-xs text-blue-300">Account ID</p>
-                  <p className="text-xs text-white font-mono mt-1 break-all opacity-70">{user.id}</p>
+                <div className="mt-4 border-t border-white/10 pt-4">
+                  <p className="text-[10px] uppercase tracking-wide text-slate-500">Account ID</p>
+                  <p className="mt-1 break-all font-mono text-[11px] text-slate-400">{user.id}</p>
                 </div>
               </div>
             </div>
@@ -569,65 +511,79 @@ export default function ProfilePage() {
 
       {/* Edit Profile Modal */}
       {isEditing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-gray-900">✏️ Edit Profile</h3>
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setIsEditing(false)
+              setEditName(user.name || '')
+              setEditUsername(user.username || '')
+            }
+          }}
+        >
+          <div className="absolute inset-0 bg-slate-950/55 backdrop-blur-sm animate-fade-in" aria-hidden="true" />
+          <div className="relative flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl animate-scale-in">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                  <UserRound className="h-5 w-5" />
+                </span>
+                <h3 className="text-sm font-bold text-slate-900">Edit profile</h3>
+              </div>
               <button
-                onClick={() => { setIsEditing(false); setEditName(user.name || ''); setEditUsername(user.username || '') }}
-                className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-500 transition"
                 type="button"
+                onClick={() => {
+                  setIsEditing(false)
+                  setEditName(user.name || '')
+                  setEditUsername(user.username || '')
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-500 shadow-sm transition hover:bg-slate-100"
+                aria-label="Close"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="space-y-4 p-5">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Full Name</label>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">Full name</label>
                 <input
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="field"
                   placeholder="Enter your full name"
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Username</label>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">Username</label>
                 <input
                   type="text"
                   value={editUsername}
                   onChange={(e) => setEditUsername(e.target.value)}
-                  className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="john_doe123"
+                  className="field"
+                  placeholder="e.g. john_doe123"
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Email Address</label>
-                <input
-                  type="email"
-                  value={user.email || ''}
-                  disabled
-                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 text-gray-400 cursor-not-allowed"
-                />
-                <p className="text-xs text-gray-400 mt-1">Email cannot be changed</p>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">Email address</label>
+                <input type="email" value={user.email || ''} disabled className="field cursor-not-allowed bg-slate-50 text-slate-400" />
+                <p className="mt-1 text-[11px] text-slate-400">Email cannot be changed here.</p>
               </div>
             </div>
-            <div className="p-6 pt-0 flex gap-3">
+            <div className="flex gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4">
               <button
-                onClick={() => { setIsEditing(false); setEditName(user.name || ''); setEditUsername(user.username || '') }}
                 type="button"
-                className="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-700 font-semibold text-sm hover:bg-gray-50 transition"
+                onClick={() => {
+                  setIsEditing(false)
+                  setEditName(user.name || '')
+                  setEditUsername(user.username || '')
+                }}
+                className="btn-secondary flex-1"
               >
                 Cancel
               </button>
-              <button
-                onClick={handleSaveProfile}
-                type="button"
-                disabled={isSaving}
-                className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition disabled:opacity-60"
-              >
-                {isSaving ? 'Saving…' : 'Save Changes'}
+              <button type="button" onClick={handleSaveProfile} disabled={isSaving} className="btn-primary flex-1">
+                {isSaving ? 'Saving…' : 'Save changes'}
               </button>
             </div>
           </div>
@@ -636,65 +592,92 @@ export default function ProfilePage() {
 
       {/* Change Password Modal */}
       {isChangingPassword && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-gray-900">🔑 Change Password</h3>
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setIsChangingPassword(false)
+              setOldPassword('')
+              setNewPassword('')
+              setConfirmPassword('')
+            }
+          }}
+        >
+          <div className="absolute inset-0 bg-slate-950/55 backdrop-blur-sm animate-fade-in" aria-hidden="true" />
+          <div className="relative flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl animate-scale-in">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                  <KeyRound className="h-5 w-5" />
+                </span>
+                <h3 className="text-sm font-bold text-slate-900">Change password</h3>
+              </div>
               <button
-                onClick={() => { setIsChangingPassword(false); setOldPassword(''); setNewPassword(''); setConfirmPassword('') }}
-                className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-500 transition"
                 type="button"
+                onClick={() => {
+                  setIsChangingPassword(false)
+                  setOldPassword('')
+                  setNewPassword('')
+                  setConfirmPassword('')
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-500 shadow-sm transition hover:bg-slate-100"
+                aria-label="Close"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="space-y-4 p-5">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Current Password</label>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">Current password</label>
                 <input
                   type="password"
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
-                  className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="field"
                   placeholder="Enter current password"
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">New Password</label>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">New password</label>
                 <input
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Min. 6 characters"
+                  className="field"
+                  placeholder="Minimum 6 characters"
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Confirm New Password</label>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">Confirm new password</label>
                 <input
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="field"
                   placeholder="Re-enter new password"
                 />
               </div>
             </div>
-            <div className="p-6 pt-0 flex gap-3">
+            <div className="flex gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4">
               <button
-                onClick={() => { setIsChangingPassword(false); setOldPassword(''); setNewPassword(''); setConfirmPassword('') }}
                 type="button"
-                className="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-700 font-semibold text-sm hover:bg-gray-50 transition"
+                onClick={() => {
+                  setIsChangingPassword(false)
+                  setOldPassword('')
+                  setNewPassword('')
+                  setConfirmPassword('')
+                }}
+                className="btn-secondary flex-1"
               >
                 Cancel
               </button>
               <button
-                onClick={handleChangePassword}
                 type="button"
+                onClick={handleChangePassword}
                 disabled={isSavingPassword}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition disabled:opacity-60"
+                className="flex-1 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:opacity-60"
               >
-                {isSavingPassword ? 'Updating…' : 'Update Password'}
+                {isSavingPassword ? 'Updating…' : 'Update password'}
               </button>
             </div>
           </div>

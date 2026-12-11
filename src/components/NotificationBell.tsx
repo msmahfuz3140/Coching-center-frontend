@@ -2,6 +2,17 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
+import {
+  Bell,
+  BellOff,
+  BookOpen,
+  CheckCheck,
+  CheckCircle2,
+  Megaphone,
+  PlayCircle,
+  XCircle,
+} from 'lucide-react'
+import { cn } from '@/lib/cn'
 
 interface Notification {
   id: string
@@ -23,19 +34,20 @@ function timeAgo(d: string) {
   return `${Math.floor(hrs / 24)}d ago`
 }
 
-const typeIcon: Record<string, string> = {
-  notice:               '📢',
-  video:                '🎬',
-  course_update:        '📚',
-  enrollment_approved:  '✅',
-  enrollment_rejected:  '❌',
+const TYPE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
+  notice: Megaphone,
+  video: PlayCircle,
+  course_update: BookOpen,
+  enrollment_approved: CheckCircle2,
+  enrollment_rejected: XCircle,
 }
 
 export default function NotificationBell() {
   const [notifications, setNotifications] = useState<Notification[]>([])
-  const [unreadCount, setUnreadCount]     = useState(0)
-  const [isOpen, setIsOpen]               = useState(false)
-  const [isLoading, setIsLoading]         = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [isOpen, setIsOpen] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const [loaded, setLoaded] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
   const fetchNotifications = useCallback(async () => {
@@ -46,21 +58,22 @@ export default function NotificationBell() {
       setNotifications(data.notifications || [])
       setUnreadCount(data.unreadCount || 0)
     } catch {
-      // silently fail
+      /* silently fail */
+    } finally {
+      setLoaded(true)
     }
   }, [])
 
-  // Initial load + polling every 30 seconds
   useEffect(() => {
-    fetchNotifications()
-    const interval = setInterval(fetchNotifications, 15000)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void fetchNotifications()
+    const interval = setInterval(fetchNotifications, 20000)
     return () => clearInterval(interval)
   }, [fetchNotifications])
 
-  // Close dropdown on outside click
   useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+    function handleClick(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false)
       }
     }
@@ -76,7 +89,7 @@ export default function NotificationBell() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ markAllRead: true }),
       })
-      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })))
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
       setUnreadCount(0)
     } finally {
       setIsLoading(false)
@@ -89,115 +102,129 @@ export default function NotificationBell() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     })
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n))
-    setUnreadCount(prev => Math.max(0, prev - 1))
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)))
+    setUnreadCount((prev) => Math.max(0, prev - 1))
   }
 
   return (
     <div className="relative" ref={dropdownRef}>
-      {/* Bell Button */}
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="relative w-9 h-9 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors"
-        aria-label="Notifications"
+        type="button"
+        onClick={() => setIsOpen((open) => !open)}
+        className={cn(
+          'relative flex h-9 w-9 items-center justify-center rounded-xl border transition',
+          isOpen
+            ? 'border-brand-200 bg-brand-50 text-brand-600'
+            : 'border-slate-200 bg-white text-slate-600 hover:border-brand-200 hover:text-brand-600'
+        )}
+        aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+        aria-expanded={isOpen}
       >
-        <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-        </svg>
-
-        {/* Unread badge */}
+        <Bell className="h-[18px] w-[18px]" strokeWidth={2} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center shadow-md animate-pulse">
+          <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white shadow-sm ring-2 ring-white">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
-      {/* Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-gray-100 z-[9999] overflow-hidden">
-          {/* Header */}
-          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-gradient-to-r from-blue-600 to-indigo-600">
+        <div className="absolute right-0 z-[9999] mt-2 w-[min(92vw,24rem)] overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl animate-scale-in">
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3.5">
             <div>
-              <h3 className="text-sm font-bold text-white">Notifications</h3>
-              {unreadCount > 0 && (
-                <p className="text-xs text-blue-200">{unreadCount} unread</p>
-              )}
+              <h3 className="text-sm font-bold text-slate-900">Notifications</h3>
+              <p className="mt-0.5 text-[11px] font-medium text-slate-400">
+                {unreadCount > 0 ? `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}` : 'You are all caught up'}
+              </p>
             </div>
             {unreadCount > 0 && (
               <button
+                type="button"
                 onClick={markAllRead}
                 disabled={isLoading}
-                className="text-xs text-blue-100 hover:text-white font-semibold transition-colors disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1.5 text-[11px] font-bold text-brand-700 transition hover:bg-brand-100 disabled:opacity-50"
               >
-                Mark all read
+                <CheckCheck className="h-3.5 w-3.5" /> Mark all read
               </button>
             )}
           </div>
 
-          {/* List */}
-          <div className="max-h-96 overflow-y-auto">
-            {notifications.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center px-4">
-                <div className="text-4xl mb-3">🔔</div>
-                <p className="text-sm font-semibold text-gray-700">No notifications yet</p>
-                <p className="text-xs text-gray-400 mt-1">We'll notify you when something happens</p>
-              </div>
-            ) : (
-              notifications.map(n => (
-                <div
-                  key={n.id}
-                  onClick={() => !n.isRead && markOneRead(n.id)}
-                  className={`flex items-start gap-3 px-4 py-3.5 border-b border-gray-50 hover:bg-gray-50 transition-colors cursor-pointer ${
-                    !n.isRead ? 'bg-blue-50/60' : ''
-                  }`}
-                >
-                  {/* Icon */}
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-base flex-shrink-0 ${
-                    !n.isRead ? 'bg-blue-100' : 'bg-gray-100'
-                  }`}>
-                    {typeIcon[n.type] || '🔔'}
-                  </div>
-
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <p className={`text-xs font-bold leading-tight ${!n.isRead ? 'text-gray-900' : 'text-gray-600'}`}>
-                      {n.title}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-0.5 leading-relaxed line-clamp-2">{n.message}</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[10px] text-gray-400">{timeAgo(n.createdAt)}</span>
-                      {n.course && (
-                        <>
-                          <span className="text-gray-300">·</span>
-                          <Link
-                            href={`/courses/${n.course.slug}`}
-                            onClick={e => e.stopPropagation()}
-                            className="text-[10px] text-blue-500 hover:text-blue-700 font-semibold truncate"
-                          >
-                            {n.course.title}
-                          </Link>
-                        </>
-                      )}
+          <div className="max-h-[22rem] overflow-y-auto">
+            {!loaded ? (
+              <div className="space-y-3 p-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="flex gap-3">
+                    <div className="skeleton h-9 w-9 shrink-0 rounded-xl" />
+                    <div className="flex-1 space-y-2">
+                      <div className="skeleton h-3 w-2/3" />
+                      <div className="skeleton h-3 w-full" />
                     </div>
                   </div>
-
-                  {/* Unread dot */}
-                  {!n.isRead && (
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mt-1.5 flex-shrink-0" />
-                  )}
+                ))}
+              </div>
+            ) : notifications.length === 0 ? (
+              <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-300">
+                  <BellOff className="h-6 w-6" />
                 </div>
-              ))
+                <p className="text-sm font-bold text-slate-700">No notifications yet</p>
+                <p className="mt-1 text-xs text-slate-400">We will let you know when something happens.</p>
+              </div>
+            ) : (
+              notifications.map((n) => {
+                const Icon = TYPE_ICON[n.type] || Bell
+                return (
+                  <button
+                    type="button"
+                    key={n.id}
+                    onClick={() => !n.isRead && markOneRead(n.id)}
+                    className={cn(
+                      'flex w-full items-start gap-3 border-b border-slate-50 px-4 py-3.5 text-left transition-colors last:border-b-0 hover:bg-slate-50',
+                      !n.isRead && 'bg-brand-50/40'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+                        !n.isRead ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-500'
+                      )}
+                    >
+                      <Icon className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={cn('block text-xs font-bold leading-snug', !n.isRead ? 'text-slate-900' : 'text-slate-600')}>
+                        {n.title}
+                      </span>
+                      <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-slate-500">{n.message}</span>
+                      <span className="mt-1 flex items-center gap-2">
+                        <span className="text-[10px] font-medium text-slate-400">{timeAgo(n.createdAt)}</span>
+                        {n.course && (
+                          <>
+                            <span className="text-slate-300">·</span>
+                            <Link
+                              href={`/courses/${n.course.slug}`}
+                              onClick={(event) => event.stopPropagation()}
+                              className="truncate text-[10px] font-bold text-brand-600 hover:text-brand-700"
+                            >
+                              {n.course.title}
+                            </Link>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                    {!n.isRead && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />}
+                  </button>
+                )
+              })
             )}
           </div>
 
-          {/* Footer */}
           {notifications.length > 0 && (
-            <div className="px-4 py-3 bg-gray-50 border-t border-gray-100 text-center">
+            <div className="border-t border-slate-100 bg-slate-50 px-4 py-3 text-center">
               <Link
                 href="/dashboard/notifications"
                 onClick={() => setIsOpen(false)}
-                className="text-xs text-blue-600 font-semibold hover:text-blue-700"
+                className="text-xs font-bold text-brand-600 transition hover:text-brand-700"
               >
                 View all notifications
               </Link>

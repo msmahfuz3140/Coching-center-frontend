@@ -1,31 +1,46 @@
 import Link from 'next/link'
+import {
+  ArrowRight,
+  BookOpen,
+  GraduationCap,
+  HeartHandshake,
+  Lightbulb,
+  Rocket,
+  Sparkles,
+  Target,
+  TrendingUp,
+  Users,
+} from 'lucide-react'
 
 const values = [
   {
-    title: 'Quality Education',
-    desc: 'We believe every polytechnic student deserves access to well-structured, high-quality learning content and expert guidance.',
-    icon: '🎓',
-    color: 'from-blue-500 to-indigo-500',
+    title: 'Quality education',
+    desc: 'Every polytechnic student deserves access to well-structured, high-quality learning content and expert guidance.',
+    icon: GraduationCap,
+    tone: 'from-brand-500 to-brand-700',
+    soft: 'bg-brand-50 text-brand-600',
   },
   {
-    title: 'Simple & Accessible',
-    desc: 'Our platform is designed to be intuitive — no complex setup, no learning curve. Start teaching and learning from day one.',
-    icon: '✨',
-    color: 'from-indigo-500 to-purple-500',
+    title: 'Simple & accessible',
+    desc: 'The platform is designed to be intuitive — no complex setup, no learning curve. Start learning from day one.',
+    icon: Sparkles,
+    tone: 'from-violet-500 to-purple-700',
+    soft: 'bg-violet-50 text-violet-600',
   },
   {
-    title: 'Always Improving',
-    desc: 'We continuously add new features and improvements based on feedback from real coaching centers and students.',
-    icon: '🚀',
-    color: 'from-purple-500 to-pink-500',
+    title: 'Always improving',
+    desc: 'New features and improvements ship continuously, shaped by feedback from real coaching centers and students.',
+    icon: TrendingUp,
+    tone: 'from-emerald-500 to-teal-700',
+    soft: 'bg-emerald-50 text-emerald-600',
   },
 ]
 
 const timeline = [
-  { year: '2024', title: 'Idea Born', desc: 'Identified the need for a modern LMS tailored for polytechnic coaching centers in Bangladesh.' },
-  { year: '2024', title: 'Development Started', desc: 'Built the core platform with Next.js, MongoDB, and modern web technologies.' },
-  { year: '2025', title: 'Beta Launch', desc: 'Launched beta version with course management, video lectures, and student enrollment.' },
-  { year: '2025', title: 'Full Release', desc: 'Released with notifications, assignments, admin dashboard, and email verification.' },
+  { year: '2024', title: 'Idea born', desc: 'Identified the need for a modern LMS tailored for polytechnic coaching centers in Bangladesh.', icon: Lightbulb },
+  { year: '2024', title: 'Development started', desc: 'Built the core platform with Next.js, MongoDB and modern web technologies.', icon: BookOpen },
+  { year: '2025', title: 'Beta launch', desc: 'Launched beta with course management, video lectures and student enrollment.', icon: Rocket },
+  { year: '2025', title: 'Full release', desc: 'Released with notifications, assignments, admin dashboard and email verification.', icon: Sparkles },
 ]
 
 const team = [
@@ -34,139 +49,178 @@ const team = [
     role: 'Founder & Lead Developer',
     desc: 'Full-stack developer passionate about building tools that make education accessible.',
     avatar: 'M',
-    color: 'from-blue-500 to-indigo-600',
+    color: 'from-brand-500 to-brand-700',
     link: 'https://mdmahfuzulhaque3140.vercel.app',
   },
-  { name: 'Technical Team', role: 'Development & Design', desc: 'A dedicated team building and maintaining the platform with modern technologies.', avatar: 'T', color: 'from-indigo-500 to-purple-600' },
-  { name: 'Student Community', role: 'Feedback & Testing', desc: 'Active students who help us improve the platform with real-world feedback.', avatar: 'S', color: 'from-purple-500 to-pink-600' },
+  {
+    name: 'Technical Team',
+    role: 'Development & Design',
+    desc: 'A dedicated team building and maintaining the platform with modern technologies.',
+    avatar: 'T',
+    color: 'from-violet-500 to-purple-700',
+  },
+  {
+    name: 'Student Community',
+    role: 'Feedback & Testing',
+    desc: 'Active students who help us improve the platform with real-world feedback.',
+    avatar: 'S',
+    color: 'from-emerald-500 to-teal-700',
+  },
+]
+
+const stats = [
+  { value: '500+', label: 'Students', icon: Users },
+  { value: '50+', label: 'Courses', icon: BookOpen },
+  { value: '200+', label: 'Video lessons', icon: GraduationCap },
+  { value: '99.9%', label: 'Uptime', icon: TrendingUp },
 ]
 
 export default function AboutPage() {
   return (
-    <div className="flex-1">
+    <div className="pb-20">
       {/* Hero */}
-      <section className="bg-gradient-to-br from-blue-50 via-white to-indigo-50 py-16 md:py-24 lg:py-28">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-100 text-indigo-700 rounded-full text-sm font-medium mb-6">
-            <span className="w-2 h-2 bg-indigo-500 rounded-full animate-pulse" />
-            About Us
-          </div>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-gray-900 mb-6">
-            Empowering Polytechnic
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600"> Education</span>
+      <section className="relative overflow-hidden border-b border-white/10 bg-slate-950 text-white">
+        <div className="pointer-events-none absolute inset-0 bg-grid opacity-[0.08]" />
+        <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand-500/25 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-10 h-80 w-80 rounded-full bg-accent-600/25 blur-3xl" />
+
+        <div className="container-page relative py-16 text-center sm:py-24">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-brand-200">
+            <HeartHandshake className="h-3.5 w-3.5" /> About PECC
+          </span>
+          <h1 className="mx-auto mt-5 max-w-4xl text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
+            Empowering polytechnic{' '}
+            <span className="bg-gradient-to-r from-brand-300 via-cyan-300 to-violet-300 bg-clip-text text-transparent">education</span>
           </h1>
-          <p className="text-base sm:text-lg md:text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed px-4 sm:px-0">
-            We are building a modern learning management system designed specifically for polytechnic coaching centers in Bangladesh — helping teachers teach better and students learn smarter.
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+            We are building a modern learning management system designed specifically for polytechnic coaching centers in
+            Bangladesh — helping teachers teach better and students learn smarter.
           </p>
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link href="/register" className="btn-primary w-full sm:w-auto">
+              Get started free <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/courses"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-5 py-2.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/10 sm:w-auto"
+            >
+              <BookOpen className="h-4 w-4" /> Explore courses
+            </Link>
+          </div>
         </div>
       </section>
 
-      {/* Mission & Vision */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-          <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 sm:p-8 md:p-10 hover:shadow-xl transition-all duration-300">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center mb-4 sm:mb-6 shadow-lg">
-              <svg className="w-6 h-6 sm:w-7 sm:h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-3 sm:mb-4">Our Mission</h2>
-            <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
-              To make quality polytechnic education accessible and manageable through technology. We provide tools that simplify course delivery, student tracking, and coaching center operations — so teachers can focus on what matters most: teaching.
-            </p>
-          </div>
-          <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 sm:p-8 md:p-10 hover:shadow-xl transition-all duration-300">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center mb-4 sm:mb-6 shadow-lg">
-              <svg className="w-6 h-6 sm:w-7 sm:h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-3 sm:mb-4">Our Vision</h2>
-            <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
-              To become the go-to digital platform for polytechnic coaching centers across Bangladesh, enabling thousands of students to access structured learning, video lessons, and organized academic content from anywhere.
-            </p>
-          </div>
+      {/* Mission & vision */}
+      <section className="container-page py-14 sm:py-20">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          {[
+            {
+              title: 'Our mission',
+              icon: Target,
+              tone: 'from-brand-500 to-brand-700',
+              text: 'To make quality polytechnic education accessible and manageable through technology. We provide tools that simplify course delivery, student tracking and coaching center operations — so teachers can focus on what matters most: teaching.',
+            },
+            {
+              title: 'Our vision',
+              icon: Lightbulb,
+              tone: 'from-violet-500 to-purple-700',
+              text: 'To become the go-to digital platform for polytechnic coaching centers across Bangladesh, enabling thousands of students to access structured learning, video lessons and organized academic content from anywhere.',
+            },
+          ].map((item) => {
+            const Icon = item.icon
+            return (
+              <div key={item.title} className="card-surface p-6 transition hover:shadow-card sm:p-8">
+                <span className={`flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md ${item.tone}`}>
+                  <Icon className="h-6 w-6" />
+                </span>
+                <h2 className="mt-4 text-lg font-extrabold text-slate-900 sm:text-xl">{item.title}</h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.text}</p>
+              </div>
+            )
+          })}
         </div>
       </section>
 
       {/* Values */}
-      <section className="bg-gray-50 py-16 md:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12 md:mb-16">
-            <span className="text-sm font-semibold text-blue-600 uppercase tracking-wider">Our Values</span>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 mt-2">What Drives Us</h2>
+      <section className="border-y border-slate-100 bg-white/60 py-14 sm:py-20">
+        <div className="container-page">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand-600">Our values</span>
+            <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">What drives us</h2>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
-            {values.map((v) => (
-              <div key={v.title} className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 sm:p-8 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group text-center">
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 flex items-center justify-center text-2xl sm:text-3xl mx-auto mb-4 sm:mb-5 group-hover:scale-110 transition-transform duration-300">
-                  {v.icon}
+          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {values.map((value) => {
+              const Icon = value.icon
+              return (
+                <div key={value.title} className="card-surface group p-6 text-center transition hover:-translate-y-0.5 hover:shadow-card">
+                  <span className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl transition group-hover:scale-105 ${value.soft}`}>
+                    <Icon className="h-7 w-7" />
+                  </span>
+                  <h3 className="mt-4 text-base font-bold text-slate-900">{value.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{value.desc}</p>
                 </div>
-                <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-2 sm:mb-3">{v.title}</h3>
-                <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">{v.desc}</p>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       </section>
 
       {/* Timeline */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
-        <div className="text-center mb-12 md:mb-16">
-          <span className="text-sm font-semibold text-purple-600 uppercase tracking-wider">Our Journey</span>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 mt-2">How We Got Here</h2>
+      <section className="container-page py-14 sm:py-20">
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-violet-600">Our journey</span>
+          <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">How we got here</h2>
         </div>
-        <div className="relative">
-          <div className="absolute left-6 md:left-1/2 top-0 bottom-0 w-0.5 bg-gradient-to-b from-blue-300 via-indigo-300 to-purple-300" />
-          <div className="space-y-8 md:space-y-12">
-            {timeline.map((t, i) => (
-              <div key={i} className={`relative flex items-start gap-4 md:gap-12 ${i % 2 === 0 ? 'md:flex-row' : 'md:flex-row-reverse'}`}>
-                <div className="hidden md:block md:w-1/2" />
-                <div className="absolute left-6 md:left-1/2 -translate-x-1/2 w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 border-3 sm:border-4 border-white shadow-lg z-10" />
-                <div className="ml-12 md:ml-0 md:w-1/2 bg-white rounded-2xl shadow-lg border border-gray-100 p-5 sm:p-6 hover:shadow-xl transition-all duration-300">
-                  <span className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full">{t.year}</span>
-                  <h3 className="text-base sm:text-lg font-bold text-gray-900 mt-2 sm:mt-3 mb-1 sm:mb-2">{t.title}</h3>
-                  <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">{t.desc}</p>
+        <div className="relative mx-auto mt-10 max-w-3xl">
+          <div className="absolute left-5 top-0 h-full w-px bg-gradient-to-b from-brand-300 via-violet-300 to-emerald-300 sm:left-1/2" />
+          <div className="space-y-6">
+            {timeline.map((item, i) => {
+              const Icon = item.icon
+              return (
+                <div key={`${item.year}-${item.title}`} className={`relative flex gap-4 sm:w-1/2 ${i % 2 === 0 ? 'sm:ml-auto sm:pl-8' : 'sm:mr-auto sm:flex-row-reverse sm:pr-8'}`}>
+                  <span className={`absolute left-5 top-5 z-10 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-white bg-brand-500 shadow sm:left-0 ${i % 2 === 0 ? 'sm:left-0' : 'sm:left-full'}`} />
+                  <div className="card-surface ml-10 flex-1 p-5 sm:ml-0">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">{item.year}</span>
+                    </div>
+                    <h3 className="mt-2 text-sm font-bold text-slate-900">{item.title}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.desc}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       </section>
 
       {/* Team */}
-      <section className="bg-gray-50 py-16 md:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12 md:mb-16">
-            <span className="text-sm font-semibold text-green-600 uppercase tracking-wider">Our Team</span>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 mt-2">The People Behind The Platform</h2>
+      <section className="border-y border-slate-100 bg-white/60 py-14 sm:py-20">
+        <div className="container-page">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-600">Our team</span>
+            <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">The people behind the platform</h2>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
-            {team.map((t) => (
-              <div key={t.name} className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 sm:p-8 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 text-center group flex flex-col justify-between h-full">
-                <div className="flex-1">
-                  <div className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br ${t.color} flex items-center justify-center text-white text-xl sm:text-2xl font-bold mx-auto mb-4 sm:mb-5 group-hover:scale-110 transition-transform duration-300 shadow-lg`}>
-                    {t.avatar}
-                  </div>
-                  <h3 className="text-base sm:text-lg font-bold text-gray-900">{t.name}</h3>
-                  <p className="text-xs sm:text-sm text-blue-600 font-medium mt-1">{t.role}</p>
-                  <p className="text-xs sm:text-sm text-gray-600 mt-2 sm:mt-3 leading-relaxed">{t.desc}</p>
-                </div>
-                {t.link && (
-                  <div className="mt-5 pt-3 border-t border-gray-100 flex justify-center">
-                    <a
-                      href={t.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold rounded-xl text-xs shadow-md shadow-blue-500/10 hover:shadow-lg hover:shadow-blue-500/20 hover:-translate-y-0.5 transition-all duration-200"
-                    >
-                      <span>Contact</span>
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                      </svg>
-                    </a>
-                  </div>
+          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {team.map((member) => (
+              <div key={member.name} className="card-surface flex h-full flex-col p-6 text-center transition hover:-translate-y-0.5 hover:shadow-card">
+                <span className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br text-xl font-bold text-white shadow-lg ${member.color}`}>
+                  {member.avatar}
+                </span>
+                <h3 className="mt-4 text-base font-bold text-slate-900">{member.name}</h3>
+                <p className="mt-0.5 text-xs font-bold text-brand-600">{member.role}</p>
+                <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-600">{member.desc}</p>
+                {member.link && (
+                  <a
+                    href={member.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-secondary mt-4 w-full"
+                  >
+                    Contact <ArrowRight className="h-3.5 w-3.5" />
+                  </a>
                 )}
               </div>
             ))}
@@ -175,44 +229,48 @@ export default function AboutPage() {
       </section>
 
       {/* Stats */}
-      <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
-        <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 sm:p-8 md:p-12">
-          <div className="text-center mb-8 md:mb-10">
-            <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900">Platform at a Glance</h2>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 md:gap-8">
-            {[
-              { value: '500+', label: 'Students', icon: '👨‍🎓' },
-              { value: '50+', label: 'Courses', icon: '📚' },
-              { value: '200+', label: 'Video Lessons', icon: '🎬' },
-              { value: '99.9%', label: 'Uptime', icon: '⚡' },
-            ].map((s) => (
-              <div key={s.label} className="text-center">
-                <div className="text-2xl sm:text-3xl mb-1 sm:mb-2">{s.icon}</div>
-                <div className="text-2xl sm:text-3xl md:text-4xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">{s.value}</div>
-                <div className="text-xs sm:text-sm text-gray-500 mt-1 font-medium">{s.label}</div>
-              </div>
-            ))}
+      <section className="container-page py-14 sm:py-20">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-100 bg-white p-6 shadow-card sm:p-10">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand-50" />
+          <h2 className="relative text-center text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            Platform at a glance
+          </h2>
+          <div className="relative mt-8 grid grid-cols-2 gap-6 md:grid-cols-4">
+            {stats.map((stat) => {
+              const Icon = stat.icon
+              return (
+                <div key={stat.label} className="text-center">
+                  <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <div className="mt-3 text-2xl font-extrabold text-slate-900 sm:text-3xl">{stat.value}</div>
+                  <div className="mt-0.5 text-xs font-semibold text-slate-500">{stat.label}</div>
+                </div>
+              )
+            })}
           </div>
         </div>
       </section>
 
       {/* CTA */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:pb-24">
-        <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-2xl sm:rounded-3xl p-8 sm:p-12 md:p-16 text-center text-white">
-          <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            <div className="absolute -top-20 -right-20 w-60 h-60 bg-white/10 rounded-full blur-2xl" />
-            <div className="absolute -bottom-20 -left-20 w-60 h-60 bg-white/10 rounded-full blur-2xl" />
-          </div>
+      <section className="container-page">
+        <div className="relative overflow-hidden rounded-2xl bg-slate-950 p-8 text-center text-white sm:rounded-3xl sm:p-14">
+          <div className="pointer-events-none absolute inset-0 bg-grid opacity-[0.08]" />
+          <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-brand-500/25 blur-3xl" />
           <div className="relative">
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3 sm:mb-4">Join Our Growing Community</h2>
-            <p className="text-base sm:text-lg mb-6 sm:mb-10 opacity-90 max-w-xl mx-auto px-4 sm:px-0">Be part of the future of polytechnic education in Bangladesh.</p>
-            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center px-4 sm:px-0">
-              <Link href="/register" className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-4 bg-white text-blue-600 font-semibold rounded-xl hover:bg-gray-100 transition-all duration-300 shadow-lg hover:-translate-y-1 text-center">
-                Get Started Free
+            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Join our growing community</h2>
+            <p className="mx-auto mt-2 max-w-xl text-sm text-slate-300 sm:text-base">
+              Be part of the future of polytechnic education in Bangladesh.
+            </p>
+            <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Link href="/register" className="btn-primary w-full sm:w-auto">
+                Get started free <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link href="/courses" className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-4 bg-transparent border-2 border-white/40 text-white font-semibold rounded-xl hover:bg-white/10 transition-all duration-300 hover:-translate-y-1 text-center">
-                Explore Courses
+              <Link
+                href="/courses"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/10 sm:w-auto"
+              >
+                Explore courses
               </Link>
             </div>
           </div>

@@ -3,6 +3,21 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import DashboardLayout from '@/components/layout/DashboardLayout'
+import PageHeader from '@/components/ui/PageHeader'
+import StatCard from '@/components/ui/StatCard'
+import EmptyState from '@/components/ui/EmptyState'
+import { SkeletonList } from '@/components/ui/Skeleton'
+import { cn } from '@/lib/cn'
+import {
+  Bell,
+  BellRing,
+  BookOpen,
+  CheckCircle2,
+  Film,
+  Megaphone,
+  RefreshCw,
+  XCircle,
+} from 'lucide-react'
 
 interface Notification {
   id: string
@@ -14,12 +29,12 @@ interface Notification {
   course: { id: string; title: string; slug: string } | null
 }
 
-const typeIcon: Record<string, string> = {
-  notice: '📢',
-  video: '🎬',
-  course_update: '📚',
-  enrollment_approved: '✅',
-  enrollment_rejected: '❌',
+const TYPE_META: Record<string, { icon: typeof Bell; tone: string }> = {
+  notice: { icon: Megaphone, tone: 'bg-amber-50 text-amber-600' },
+  video: { icon: Film, tone: 'bg-violet-50 text-violet-600' },
+  course_update: { icon: BookOpen, tone: 'bg-brand-50 text-brand-600' },
+  enrollment_approved: { icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-600' },
+  enrollment_rejected: { icon: XCircle, tone: 'bg-rose-50 text-rose-600' },
 }
 
 function timeAgo(d: string) {
@@ -77,71 +92,106 @@ export default function NotificationsPage() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Notifications</h1>
-            <p className="text-sm text-gray-500 mt-1">
-              {unreadCount > 0 ? `${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}` : 'All caught up'}
-            </p>
-          </div>
-          {unreadCount > 0 && (
-            <button
-              onClick={markAllRead}
-              className="px-4 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50 rounded-xl transition-colors"
-            >
-              Mark all read
-            </button>
-          )}
+      <div className="space-y-5 sm:space-y-6">
+        <PageHeader
+          eyebrow="Updates"
+          title="Notifications"
+          description="Course approvals, new lessons and announcements — all in one feed."
+          icon={<BellRing className="h-7 w-7" />}
+          actions={
+            unreadCount > 0 ? (
+              <button
+                type="button"
+                onClick={markAllRead}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-brand-50"
+              >
+                <CheckCircle2 className="h-4 w-4" /> Mark all read
+              </button>
+            ) : undefined
+          }
+          stats={
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold text-slate-200">
+              <Bell className="h-3.5 w-3.5" /> {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+            </span>
+          }
+        />
+
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <StatCard label="Total notifications" value={notifications.length} icon={<Bell className="h-5 w-5" />} tone="brand" />
+          <StatCard label="Unread" value={unreadCount} icon={<BellRing className="h-5 w-5" />} tone="rose" />
+          <StatCard
+            label="Read"
+            value={Math.max(0, notifications.length - unreadCount)}
+            icon={<CheckCircle2 className="h-5 w-5" />}
+            tone="emerald"
+          />
         </div>
 
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+        <div className="card-surface overflow-hidden">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Bell className="h-4 w-4 text-brand-500" /> Activity feed
+            </div>
+            <button
+              type="button"
+              onClick={fetchNotifications}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 transition hover:text-brand-600"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </button>
+          </div>
+
           {isLoading ? (
-            <div className="flex items-center justify-center py-16">
-              <div className="w-10 h-10 rounded-full border-4 border-blue-600/20 border-t-blue-600 animate-spin" />
+            <div className="p-4">
+              <SkeletonList rows={5} />
             </div>
           ) : notifications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-              <div className="text-5xl mb-4">🔔</div>
-              <p className="font-semibold text-gray-700">No notifications yet</p>
-              <p className="text-sm text-gray-400 mt-1">Course updates, videos, and notices will appear here</p>
-            </div>
+            <EmptyState
+              icon={<Bell className="h-7 w-7" />}
+              title="No notifications yet"
+              description="Course updates, new videos and notices will appear here."
+            />
           ) : (
-            notifications.map((n) => (
-              <div
-                key={n.id}
-                onClick={() => !n.isRead && markOneRead(n.id)}
-                className={`flex items-start gap-4 px-5 py-4 border-b border-gray-50 hover:bg-gray-50 transition-colors cursor-pointer ${
-                  !n.isRead ? 'bg-blue-50/50' : ''
-                }`}
-              >
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0 ${
-                  !n.isRead ? 'bg-blue-100' : 'bg-gray-100'
-                }`}>
-                  {typeIcon[n.type] || '🔔'}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className={`text-sm font-bold ${!n.isRead ? 'text-gray-900' : 'text-gray-600'}`}>{n.title}</p>
-                  <p className="text-sm text-gray-500 mt-1">{n.message}</p>
-                  <div className="flex items-center gap-2 mt-2">
-                    <span className="text-xs text-gray-400">{timeAgo(n.createdAt)}</span>
-                    {n.course && (
-                      <>
-                        <span className="text-gray-300">·</span>
-                        <Link
-                          href={`/courses/${n.course.slug}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-xs text-blue-600 hover:text-blue-700 font-semibold"
-                        >
-                          {n.course.title}
-                        </Link>
-                      </>
+            <div className="divide-y divide-slate-50">
+              {notifications.map((n) => {
+                const meta = TYPE_META[n.type] || TYPE_META.notice
+                const Icon = meta.icon
+                return (
+                  <div
+                    key={n.id}
+                    onClick={() => !n.isRead && markOneRead(n.id)}
+                    className={cn(
+                      'flex cursor-pointer items-start gap-3.5 px-5 py-4 transition-colors hover:bg-slate-50',
+                      !n.isRead && 'bg-brand-50/40'
                     )}
+                  >
+                    <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', meta.tone)}>
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className={cn('text-sm font-bold', !n.isRead ? 'text-slate-900' : 'text-slate-600')}>{n.title}</p>
+                      <p className="mt-0.5 text-sm leading-relaxed text-slate-500">{n.message}</p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] text-slate-400">{timeAgo(n.createdAt)}</span>
+                        {n.course && (
+                          <>
+                            <span className="text-slate-300">·</span>
+                            <Link
+                              href={`/courses/${n.course.slug}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-[11px] font-bold text-brand-600 transition hover:text-brand-700"
+                            >
+                              {n.course.title}
+                            </Link>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    {!n.isRead && <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-brand-500" />}
                   </div>
-                </div>
-                {!n.isRead && <div className="w-2.5 h-2.5 bg-blue-500 rounded-full mt-2 flex-shrink-0" />}
-              </div>
-            ))
+                )
+              })}
+            </div>
           )}
         </div>
       </div>

@@ -1,5 +1,8 @@
 'use client'
 
+import { BadgeCheck, HelpCircle, ShieldOff, Trash2 } from 'lucide-react'
+import { cn } from '@/lib/cn'
+
 interface ConfirmModalProps {
   isOpen: boolean
   title: string
@@ -12,70 +15,90 @@ interface ConfirmModalProps {
 }
 
 const COLOR_MAP = {
-  red:     { btn: 'bg-red-600 hover:bg-red-700',     icon: 'bg-red-100 text-red-600',     header: 'text-red-600' },
-  amber:   { btn: 'bg-amber-600 hover:bg-amber-700', icon: 'bg-amber-100 text-amber-600', header: 'text-amber-600' },
-  emerald: { btn: 'bg-emerald-600 hover:bg-emerald-700', icon: 'bg-emerald-100 text-emerald-600', header: 'text-emerald-600' },
-  indigo:  { btn: 'bg-indigo-600 hover:bg-indigo-700', icon: 'bg-indigo-100 text-indigo-600', header: 'text-indigo-600' },
+  red: {
+    btn: 'bg-red-600 hover:bg-red-700',
+    icon: 'bg-red-50 text-red-600 ring-red-100',
+    header: 'text-slate-900',
+    Icon: Trash2,
+  },
+  amber: {
+    btn: 'bg-amber-600 hover:bg-amber-700',
+    icon: 'bg-amber-50 text-amber-600 ring-amber-100',
+    header: 'text-slate-900',
+    Icon: ShieldOff,
+  },
+  emerald: {
+    btn: 'bg-emerald-600 hover:bg-emerald-700',
+    icon: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
+    header: 'text-slate-900',
+    Icon: BadgeCheck,
+  },
+  indigo: {
+    btn: 'bg-indigo-600 hover:bg-indigo-700',
+    icon: 'bg-indigo-50 text-indigo-600 ring-indigo-100',
+    header: 'text-slate-900',
+    Icon: HelpCircle,
+  },
 }
 
-const ICON_MAP = {
-  red: (
-    <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-    </svg>
-  ),
-  amber: (
-    <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-    </svg>
-  ),
-  emerald: (
-    <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-    </svg>
-  ),
-  indigo: (
-    <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-    </svg>
-  ),
-}
-
-export default function ConfirmModal({ isOpen, title, message, confirmLabel = 'Confirm', confirmColor = 'red', isLoading = false, onConfirm, onCancel }: ConfirmModalProps) {
+export default function ConfirmModal({
+  isOpen,
+  title,
+  message,
+  confirmLabel = 'Confirm',
+  confirmColor = 'red',
+  isLoading = false,
+  onConfirm,
+  onCancel,
+}: ConfirmModalProps) {
   if (!isOpen) return null
 
   const colors = COLOR_MAP[confirmColor]
+  const Icon = colors.Icon
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
-      onMouseDown={e => { if (e.target === e.currentTarget) onCancel() }}
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-modal-title"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !isLoading) onCancel()
+      }}
     >
-      <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        {/* Icon */}
-        <div className="px-6 pt-7 pb-4 flex flex-col items-center text-center">
-          <div className={`w-14 h-14 rounded-2xl ${colors.icon} flex items-center justify-center mb-4`}>
-            {ICON_MAP[confirmColor]}
+      <div className="absolute inset-0 bg-slate-950/55 backdrop-blur-sm animate-fade-in" aria-hidden="true" />
+      <div className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl animate-scale-in">
+        <div className="px-6 pb-4 pt-7 text-center">
+          <div className={cn('mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl ring-4', colors.icon)}>
+            <Icon className="h-6 w-6" />
           </div>
-          <h3 className={`text-lg font-bold ${colors.header} mb-2`}>{title}</h3>
-          <p className="text-sm text-gray-500 leading-relaxed">{message}</p>
+          <h3 id="confirm-modal-title" className={cn('mb-2 text-lg font-bold', colors.header)}>{title}</h3>
+          <p className="text-sm leading-relaxed text-slate-500">{message}</p>
         </div>
 
-        {/* Actions */}
-        <div className="px-6 pb-6 flex gap-3 mt-2">
+        <div className="mt-2 flex gap-3 px-6 pb-6">
           <button
+            type="button"
             onClick={onCancel}
             disabled={isLoading}
-            className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-100 transition disabled:opacity-50"
+            className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={onConfirm}
             disabled={isLoading}
-            className={`flex-1 py-2.5 rounded-xl text-white font-semibold text-sm transition disabled:opacity-50 ${colors.btn}`}
+            className={cn('flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-sm transition disabled:opacity-50', colors.btn)}
           >
-            {isLoading ? 'Processing…' : confirmLabel}
+            {isLoading ? (
+              <span className="inline-flex items-center gap-2">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                Processing…
+              </span>
+            ) : (
+              confirmLabel
+            )}
           </button>
         </div>
       </div>

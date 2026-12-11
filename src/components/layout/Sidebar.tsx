@@ -2,252 +2,385 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  BookOpen,
+  ClipboardList,
+  GraduationCap,
+  Home,
+  LayoutDashboard,
+  Megaphone,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PlaySquare,
+  Settings2,
+  ShieldCheck,
+  Users,
+  UserRound,
+  X,
+} from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
 import { PROFILE_IMAGE_UPDATED_EVENT } from '@/lib/authEvents'
+import Avatar from '@/components/ui/Avatar'
+import { cn } from '@/lib/cn'
+
+type IconName =
+  | 'home'
+  | 'book'
+  | 'compass'
+  | 'bell'
+  | 'megaphone'
+  | 'clipboard'
+  | 'user'
+  | 'settings'
+  | 'users'
+  | 'courses'
+  | 'video'
+  | 'check'
+  | 'requests'
+  | 'shield'
+  | 'external'
+
+const ICONS: Record<IconName, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
+  home: Home,
+  book: BookOpen,
+  compass: GraduationCap,
+  bell: Megaphone,
+  megaphone: Megaphone,
+  clipboard: ClipboardList,
+  user: UserRound,
+  settings: Settings2,
+  users: Users,
+  courses: BookOpen,
+  video: PlaySquare,
+  check: ShieldCheck,
+  requests: ClipboardList,
+  shield: ShieldCheck,
+  external: ArrowUpRight,
+}
+
+type Item = {
+  href: string
+  label: string
+  icon: IconName
+  badge?: number
+  external?: boolean
+}
+
+type Section = { title: string; items: Item[] }
 
 export default function Sidebar() {
-  const pathname = usePathname()
+  const pathname = usePathname() || '/'
   const [session, setSession] = useState<any>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [isMobileOpen, setIsMobileOpen] = useState(false)
 
   const loadSession = async () => {
     try {
       const { data } = await authClient.getSession()
       setSession(data)
-    } catch (error) {
-      console.error('Failed to load session', error)
+    } catch {
+      setSession(null)
     } finally {
       setIsLoading(false)
     }
   }
 
   useEffect(() => {
-    loadSession()
-    const handleProfileUpdate = () => { void loadSession() }
-    window.addEventListener(PROFILE_IMAGE_UPDATED_EVENT, handleProfileUpdate)
-    return () => window.removeEventListener(PROFILE_IMAGE_UPDATED_EVENT, handleProfileUpdate)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadSession()
+    window.addEventListener(PROFILE_IMAGE_UPDATED_EVENT, loadSession)
+    return () => window.removeEventListener(PROFILE_IMAGE_UPDATED_EVENT, loadSession)
   }, [])
 
   useEffect(() => {
-    if (!session?.user) return
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setIsCollapsed(window.localStorage.getItem('pecc.sidebar.collapsed') === '1')
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [])
 
+  useEffect(() => {
+    const open = () => setIsMobileOpen(true)
+    window.addEventListener('pecc:open-sidebar', open)
+    return () => window.removeEventListener('pecc:open-sidebar', open)
+  }, [])
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsMobileOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!session?.user) return
+    let alive = true
     async function fetchUnread() {
       try {
         const res = await fetch('/api/notifications?limit=1')
         if (!res.ok) return
         const data = await res.json()
-        setUnreadCount(data.unreadCount || 0)
+        if (alive) setUnreadCount(data.unreadCount || 0)
       } catch {
-        // ignore
+        /* ignore */
       }
     }
-
     fetchUnread()
-    const interval = setInterval(fetchUnread, 15000)
-    return () => clearInterval(interval)
+    const interval = setInterval(fetchUnread, 20000)
+    return () => {
+      alive = false
+      clearInterval(interval)
+    }
   }, [session?.user])
 
-  const isAdmin = session?.user?.role === 'ADMIN'
-
-  const studentMenu = [
-    { href: '/dashboard', label: 'Dashboard', icon: 'home' },
-    { href: '/dashboard/courses', label: 'My Courses', icon: 'book' },
-    { href: '/dashboard/notifications', label: 'Notifications', icon: 'bell', badge: unreadCount },
-    { href: '/dashboard/notices', label: 'Notices', icon: 'megaphone' },
-    { href: '/dashboard/assignments', label: 'Assignments', icon: 'clipboard' },
-    { href: '/dashboard/profile', label: 'Profile', icon: 'user' },
-  ]
-
-  const adminMenu = [
-    { href: '/admin', label: 'Admin Dashboard', icon: 'settings' },
-    { href: '/admin/users', label: 'Manage Users', icon: 'users' },
-    { href: '/admin/courses', label: 'Manage Courses', icon: 'book-open' },
-    { href: '/admin/enrollments', label: 'Enrollments', icon: 'check-circle' },
-    { href: '/admin/notices', label: 'Notices', icon: 'bell' },
-    { href: '/dashboard/profile', label: 'Profile', icon: 'user' },
-  ]
-
-  const menuItems = isAdmin ? adminMenu : studentMenu
-
-  const getIcon = (icon: string) => {
-    const icons: Record<string, string> = {
-      home: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6',
-      book: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',
-      clipboard: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
-      user: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
-      settings: 'M12 8V4m0 0L8 8m4-4l4 4M4 12h16M4 12l4 4m-4-4l4-4',
-      users: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z',
-      'book-open': 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10',
-      'check-circle': 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
-      bell: 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9',
-      megaphone: 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z',
-    }
-    return icons[icon] || icons.home
-  }
-
-  const [isMobileOpen, setIsMobileOpen] = useState(false)
-
   useEffect(() => {
-    if (isMobileOpen) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = 'unset'
+    if (!isMobileOpen) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsMobileOpen(false)
     }
+    window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = 'unset'
+      document.body.style.overflow = previous
+      window.removeEventListener('keydown', onKey)
     }
   }, [isMobileOpen])
 
+  const toggleCollapsed = () => {
+    setIsCollapsed((current) => {
+      const next = !current
+      try {
+        window.localStorage.setItem('pecc.sidebar.collapsed', next ? '1' : '0')
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
+
+  const isAdmin = session?.user?.role === 'ADMIN'
+
+  const studentSections: Section[] = [
+    {
+      title: 'Learning',
+      items: [
+        { href: '/dashboard', label: 'Overview', icon: 'home' },
+        { href: '/dashboard/courses', label: 'My courses', icon: 'book' },
+        { href: '/courses', label: 'Browse courses', icon: 'compass', external: true },
+        { href: '/dashboard/assignments', label: 'Assignments', icon: 'clipboard' },
+      ],
+    },
+    {
+      title: 'Updates',
+      items: [
+        { href: '/dashboard/notifications', label: 'Notifications', icon: 'bell', badge: unreadCount },
+        { href: '/dashboard/notices', label: 'Notices', icon: 'megaphone' },
+      ],
+    },
+    {
+      title: 'Account',
+      items: [{ href: '/dashboard/profile', label: 'My profile', icon: 'user' }],
+    },
+  ]
+
+  const adminSections: Section[] = [
+    {
+      title: 'Overview',
+      items: [{ href: '/admin', label: 'Admin overview', icon: 'shield' }],
+    },
+    {
+      title: 'Management',
+      items: [
+        { href: '/admin/users', label: 'Students & users', icon: 'users' },
+        { href: '/admin/courses', label: 'Courses & videos', icon: 'courses' },
+        { href: '/admin/enrollments', label: 'Enrollments', icon: 'check' },
+        { href: '/admin/notices', label: 'Notices', icon: 'megaphone' },
+      ],
+    },
+    {
+      title: 'Account',
+      items: [
+        { href: '/dashboard/profile', label: 'Admin profile', icon: 'user' },
+        { href: '/dashboard', label: 'Student view', icon: 'home' },
+      ],
+    },
+  ]
+
+  const sections = isAdmin ? adminSections : studentSections
+
   return (
     <>
-      {/* Mobile Overlay */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] md:hidden"
+          className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm md:hidden"
           onClick={() => setIsMobileOpen(false)}
+          aria-hidden="true"
         />
       )}
 
-      {/* Sidebar */}
-      <aside className={`fixed md:sticky top-0 left-0 z-[70] md:z-40 h-screen bg-gradient-to-b from-gray-900 via-gray-900 to-gray-800 text-white transition-all duration-300 ease-in-out w-72 flex flex-col ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 ${isCollapsed ? 'md:w-20' : 'md:w-72'}`}>
-        {/* Mobile Toggle Button - Sticks to the right edge of the sidebar */}
-        <button
-          onClick={() => setIsMobileOpen(!isMobileOpen)}
-          className="absolute left-full top-28 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-r-xl p-3 shadow-lg hover:scale-105 active:scale-95 transition-all duration-200 md:hidden z-40 flex items-center justify-center border-y border-r border-blue-500/30"
-          aria-label="Toggle mobile menu"
-        >
-          <svg className={`w-5 h-5 transition-transform duration-300 ${isMobileOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
+      <aside
+        className={cn(
+          'fixed left-0 top-0 z-[70] flex h-screen w-[280px] flex-col overflow-hidden border-r border-white/5 bg-[#080d1a] text-slate-300 transition-transform duration-300 ease-out md:sticky md:z-40 md:translate-x-0',
+          isMobileOpen ? 'translate-x-0' : '-translate-x-full',
+          isCollapsed ? 'md:w-[86px]' : 'md:w-[280px]'
+        )}
+        aria-label="Dashboard navigation"
+      >
+        <div className="pointer-events-none absolute inset-0 bg-dots opacity-[0.05]" />
+        <div className="pointer-events-none absolute -left-16 top-24 h-56 w-56 rounded-full bg-brand-600/20 blur-3xl" />
 
-        {/* Collapse Toggle - Desktop Only */}
-        <button
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          className="absolute -right-3 top-8 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-full p-1.5 shadow-lg hover:shadow-blue-600/50 hover:scale-110 transition-all duration-200 hidden md:block z-10"
-          aria-label="Toggle sidebar"
-        >
-          <svg className={`w-4 h-4 transition-transform duration-300 ${isCollapsed ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-          </svg>
-        </button>
-
-        {/* Logo Section */}
-        <div className={`p-5 border-b border-gray-700/50 ${isCollapsed ? 'text-center' : ''}`}>
-          <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'space-x-3'}`}>
-            <div className="relative">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                </svg>
-              </div>
-              <div className="absolute -bottom-1 -right-1 w-3 h-3 bg-green-400 rounded-full border-2 border-gray-900"></div>
-            </div>
+        {/* Brand */}
+        <div className={cn('relative flex items-center border-b border-white/5 px-3.5 py-4', isCollapsed ? 'justify-center' : 'gap-3')}>
+          <Link href="/" className="flex items-center gap-3" aria-label="PECC LMS home">
+            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-accent-600 text-white shadow-lg shadow-brand-900/50">
+              <BookOpen className="h-5 w-5" strokeWidth={2.2} />
+              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#080d1a] bg-emerald-400" />
+            </span>
             {!isCollapsed && (
-              <div className="animate-fadeIn">
-                <h2 className="font-bold text-base bg-gradient-to-r from-white to-gray-200 bg-clip-text text-transparent">PECC LMS</h2>
-                <p className="text-xs text-gray-400 font-medium">{isAdmin ? '⚙️ Admin Panel' : '📚 Student Portal'}</p>
-              </div>
+              <span className="min-w-0">
+                <span className="block truncate text-[15px] font-extrabold tracking-tight text-white">
+                  PECC <span className="bg-gradient-to-r from-brand-300 to-cyan-300 bg-clip-text text-transparent">LMS</span>
+                </span>
+                <span className="mt-0.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                  {isAdmin ? (
+                    <><ShieldCheck className="h-3 w-3 text-violet-400" /> Admin workspace</>
+                  ) : (
+                    <><GraduationCap className="h-3 w-3 text-brand-400" /> Student portal</>
+                  )}
+                </span>
+              </span>
             )}
-          </div>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setIsMobileOpen(false)}
+            className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-slate-400 transition hover:bg-white/10 hover:text-white md:hidden"
+            aria-label="Close navigation"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
-        {/* User Info */}
+        {/* User card */}
         {!isLoading && session?.user && !isCollapsed && (
-          <div className="px-4 py-3 border-b border-gray-700/50">
-            <div className="flex items-center space-x-3 bg-gray-800/50 rounded-xl p-2.5">
-              <div className="relative w-10 h-10 rounded-full overflow-hidden ring-2 ring-blue-500/50 flex-shrink-0">
-                {session?.user?.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={session.user.image} alt="Profile" className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
-                    <span className="text-sm font-bold text-white">
-                      {session?.user?.name?.charAt(0)?.toUpperCase() || 'U'}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-white truncate">{session.user.name || 'User'}</p>
-                <p className="text-xs text-gray-400 truncate">{session.user.email}</p>
-              </div>
-            </div>
+          <div className="relative px-3.5 py-3">
+            <Link
+              href="/dashboard/profile"
+              className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.03] p-2.5 transition hover:border-white/10 hover:bg-white/[0.06]"
+            >
+              <Avatar src={session.user.image} name={session.user.name} size="md" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-bold text-white">{session.user.name || 'User'}</span>
+                <span className="block truncate text-[11px] text-slate-500">{session.user.email}</span>
+              </span>
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-500" />
+            </Link>
           </div>
         )}
 
         {/* Navigation */}
-        <nav className="p-3 space-y-1 overflow-y-auto flex-1">
-          {menuItems.map((item) => {
-            const isActive = pathname === item.href
-            const badge = 'badge' in item ? item.badge : 0
-            return (
+        <nav className="relative flex-1 space-y-5 overflow-y-auto px-3 py-3">
+          {sections.map((section) => (
+            <div key={section.title}>
+              {!isCollapsed && (
+                <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
+                  {section.title}
+                </p>
+              )}
+              <div className="space-y-1">
+                {section.items.map((item) => {
+                  const Icon = ICONS[item.icon]
+                  const active =
+                    item.href === '/admin' || item.href === '/dashboard'
+                      ? pathname === item.href
+                      : pathname === item.href || pathname.startsWith(`${item.href}/`)
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      title={isCollapsed ? item.label : undefined}
+                      className={cn(
+                        'group relative flex items-center rounded-xl transition-all duration-200',
+                        isCollapsed ? 'justify-center px-2 py-3' : 'gap-3 px-3 py-2.5',
+                        active
+                          ? 'bg-gradient-to-r from-brand-600/90 to-accent-600/80 text-white shadow-lg shadow-brand-950/40'
+                          : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+                      )}
+                    >
+                      <Icon
+                        className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-white' : 'text-slate-500 group-hover:text-brand-300')}
+                        strokeWidth={2}
+                      />
+                      {!isCollapsed && (
+                        <>
+                          <span className="flex-1 truncate text-[13px] font-semibold">{item.label}</span>
+                          {typeof item.badge === 'number' && item.badge > 0 && (
+                            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                              {item.badge > 9 ? '9+' : item.badge}
+                            </span>
+                          )}
+                          {item.external && <ArrowUpRight className="h-3.5 w-3.5 text-slate-600" />}
+                        </>
+                      )}
+                      {isCollapsed && typeof item.badge === 'number' && item.badge > 0 && (
+                        <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500" />
+                      )}
+                    </Link>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+
+          {!isCollapsed && !isAdmin && (
+            <div className="rounded-2xl border border-white/5 bg-gradient-to-br from-brand-600/20 to-accent-600/10 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-brand-300">Keep going</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                Small, consistent study sessions beat last-minute cramming.
+              </p>
               <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setIsMobileOpen(false)}
-                className={`flex items-center ${isCollapsed ? 'justify-center' : 'space-x-3'} px-3 py-3 rounded-xl transition-all duration-200 group relative ${isActive
-                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30'
-                    : 'text-gray-300 hover:bg-gray-800/50 hover:text-white'
-                  }`}
-                title={isCollapsed ? item.label : undefined}
+                href="/courses"
+                className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold text-white hover:text-brand-200"
               >
-                <div className={`relative ${isActive ? 'text-white' : 'text-gray-400 group-hover:text-white'}`}>
-                  <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={getIcon(item.icon)} />
-                  </svg>
-                </div>
-                {!isCollapsed && (
-                  <>
-                    <span className={`text-sm font-medium flex-1 ${isActive ? 'text-white' : ''}`}>{item.label}</span>
-                    {typeof badge === 'number' && badge > 0 && (
-                      <span className="min-w-[1.5rem] h-5 px-1.5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center animate-pulse">
-                        {badge > 9 ? '9+' : badge}
-                      </span>
-                    )}
-                  </>
-                )}
-                {isActive && !isCollapsed && (
-                  <div className="absolute left-0 top-1/2 transform -translate-y-1/2 w-1 h-8 bg-white rounded-r-full"></div>
-                )}
+                Explore courses <ArrowUpRight className="h-3 w-3" />
               </Link>
-            )
-          })}
+            </div>
+          )}
         </nav>
 
-        {/* Bottom Section */}
-        <div className="border-t border-gray-700/50 p-3 space-y-2">
-          {/* View Profile Link */}
-          <Link
-            href="/dashboard/profile"
-            onClick={() => setIsMobileOpen(false)}
-            className="flex items-center gap-3 rounded-xl bg-gray-800/30 hover:bg-gray-800 px-3 py-2.5 text-sm font-medium text-gray-200 hover:text-white transition-all duration-200 group"
-          >
-            <div className="relative w-8 h-8 rounded-full overflow-hidden ring-2 ring-gray-600 group-hover:ring-blue-500 transition-all duration-200 flex-shrink-0">
-              {session?.user?.image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={session.user.image} alt="Profile" className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center">
-                  <span className="text-xs font-bold text-white">
-                    {session?.user?.name?.charAt(0)?.toUpperCase() || 'U'}
-                  </span>
-                </div>
-              )}
-            </div>
-            {!isCollapsed && <span className="group-hover:translate-x-1 transition-transform duration-200">View Profile</span>}
-          </Link>
-
-          {/* Mobile Close Button */}
+        {/* Bottom */}
+        <div className="relative border-t border-white/5 p-3">
           <button
-            onClick={() => setIsMobileOpen(false)}
-            className="md:hidden w-full py-2.5 text-center text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800/50 rounded-xl transition-all duration-200"
+            type="button"
+            onClick={toggleCollapsed}
+            className={cn(
+              'mb-1 hidden w-full items-center rounded-xl py-2.5 text-slate-500 transition hover:bg-white/[0.06] hover:text-white md:flex',
+              isCollapsed ? 'justify-center px-2' : 'gap-3 px-3'
+            )}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            ✕ Close Menu
+            {isCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            {!isCollapsed && <span className="text-xs font-semibold">Collapse sidebar</span>}
           </button>
+          <Link
+            href="/"
+            className={cn(
+              'flex items-center rounded-xl py-2.5 text-slate-500 transition hover:bg-white/[0.06] hover:text-white',
+              isCollapsed ? 'justify-center px-2' : 'gap-3 px-3'
+            )}
+            title={isCollapsed ? 'Back to website' : undefined}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {!isCollapsed && <span className="text-xs font-semibold">Back to website</span>}
+          </Link>
         </div>
       </aside>
     </>

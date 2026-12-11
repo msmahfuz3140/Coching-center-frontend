@@ -1,10 +1,29 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { authClient } from '@/lib/auth-client'
 import DashboardLayout from '@/components/layout/DashboardLayout'
-import Link from 'next/link'
+import PageHeader from '@/components/ui/PageHeader'
+import StatCard from '@/components/ui/StatCard'
+import EmptyState from '@/components/ui/EmptyState'
+import { SkeletonPage } from '@/components/ui/Skeleton'
+import { cn } from '@/lib/cn'
+import {
+  ArrowRight,
+  BookOpen,
+  BookMarked,
+  CheckCircle2,
+  ClipboardList,
+  Clock3,
+  FolderOpen,
+  GraduationCap,
+  Layers,
+  ListChecks,
+  Rocket,
+  TriangleAlert,
+} from 'lucide-react'
 
 interface Enrollment {
   id: string
@@ -31,35 +50,38 @@ interface Enrollment {
   }
 }
 
-const categoryGradients: Record<string, string> = {
-  DIPLOMA:               'from-blue-500 to-indigo-600',
-  DUET_TECH:             'from-purple-500 to-pink-600',
-  DUET_NON_TECH:         'from-rose-500 to-red-600',
-  SSC_9_10:              'from-emerald-500 to-teal-600',
-  POLYTECHNIC_ADMISSION: 'from-amber-500 to-orange-600',
-  REFERRED_BATCH:        'from-cyan-500 to-blue-600',
+const CATEGORY_LABELS: Record<string, string> = {
+  DIPLOMA: 'Diploma',
+  DUET_TECH: 'DUET Tech',
+  DUET_NON_TECH: 'DUET Non-Tech',
+  SSC_9_10: 'SSC 9-10',
+  POLYTECHNIC_ADMISSION: 'Polytechnic',
+  REFERRED_BATCH: 'Referred',
 }
 
-const categoryLabels: Record<string, string> = {
-  DIPLOMA:               'Diploma',
-  DUET_TECH:             'DUET Tech',
-  DUET_NON_TECH:         'DUET Non-Tech',
-  SSC_9_10:              'SSC 9-10',
-  POLYTECHNIC_ADMISSION: 'Polytechnic',
-  REFERRED_BATCH:        'Referred',
+const CATEGORY_GRADIENTS: Record<string, string> = {
+  DIPLOMA: 'from-brand-500 to-brand-700',
+  DUET_TECH: 'from-violet-500 to-purple-700',
+  DUET_NON_TECH: 'from-rose-500 to-red-600',
+  SSC_9_10: 'from-emerald-500 to-teal-600',
+  POLYTECHNIC_ADMISSION: 'from-amber-500 to-orange-600',
+  REFERRED_BATCH: 'from-cyan-500 to-blue-600',
 }
 
 export default function AssignmentsPage() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
-  const [isLoading, setIsLoading]     = useState(true)
-  const [activeTab, setActiveTab]     = useState<string>('overview')
+  const [isLoading, setIsLoading] = useState(true)
+  const [activeTab, setActiveTab] = useState<string>('overview')
   const router = useRouter()
 
   useEffect(() => {
     async function init() {
       try {
         const { data } = await authClient.getSession()
-        if (!data) { router.push('/login'); return }
+        if (!data) {
+          router.push('/login')
+          return
+        }
 
         const res = await fetch('/api/enrollments')
         if (res.ok) {
@@ -76,148 +98,160 @@ export default function AssignmentsPage() {
     init()
   }, [router])
 
-  // Count total topics across all syllabuses
-  const totalTopics = enrollments.reduce((acc, e) =>
-    acc + (e.course.syllabus?.reduce((s, syl) => s + (syl.topics?.length || 0), 0) || 0), 0
+  const totalTopics = useMemo(
+    () =>
+      enrollments.reduce(
+        (acc, e) => acc + (e.course.syllabus?.reduce((s, syl) => s + (syl.topics?.length || 0), 0) || 0),
+        0
+      ),
+    [enrollments]
   )
 
   if (isLoading) {
     return (
       <DashboardLayout>
-        <div className="flex items-center justify-center min-h-[60vh]">
-          <div className="flex flex-col items-center gap-4">
-            <div className="w-14 h-14 rounded-full border-4 border-purple-600/20 border-t-purple-600 animate-spin" />
-            <p className="text-gray-500 font-medium">Loading assignments…</p>
-          </div>
-        </div>
+        <SkeletonPage stats={3} cards={4} />
       </DashboardLayout>
     )
   }
 
   return (
     <DashboardLayout>
-      <div className="space-y-6 max-w-5xl mx-auto">
-
-        {/* ── Header ── */}
-        <div className="relative rounded-3xl overflow-hidden shadow-xl" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #7c3aed 100%)' }}>
-          <div className="absolute -top-10 -right-10 w-52 h-52 rounded-full bg-white/5" />
-          <div className="absolute -bottom-12 left-10 w-48 h-48 rounded-full bg-white/5" />
-          <div className="relative px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <p className="text-purple-300 text-xs font-semibold uppercase tracking-widest mb-1">Learning Tasks</p>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Assignments & Syllabus</h1>
-              <p className="text-blue-100 text-sm mt-1">Track your course topics and learning progress</p>
-            </div>
+      <div className="space-y-5 sm:space-y-6">
+        <PageHeader
+          eyebrow="Learning tasks"
+          title="Assignments & syllabus"
+          description="Review every chapter and topic in your active courses and keep track of your learning progress."
+          icon={<ClipboardList className="h-7 w-7" />}
+          actions={
             <Link
               href="/courses"
-              className="flex-shrink-0 inline-flex items-center gap-2 bg-white text-blue-700 font-bold px-5 py-2.5 rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all text-sm"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-brand-50"
             >
-              Browse Courses
+              Browse courses
             </Link>
-          </div>
+          }
+          stats={
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold text-slate-200">
+                <BookMarked className="h-3.5 w-3.5" /> {enrollments.length} active courses
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold text-slate-200">
+                <ListChecks className="h-3.5 w-3.5 text-emerald-300" /> {totalTopics} topics
+              </span>
+            </>
+          }
+        />
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatCard label="Active courses" value={enrollments.length} icon={<BookMarked className="h-5 w-5" />} tone="brand" />
+          <StatCard label="Total topics" value={totalTopics} icon={<ListChecks className="h-5 w-5" />} tone="violet" />
+          <StatCard
+            label="In progress"
+            value={enrollments.filter((e) => (e.progress || 0) > 0 && (e.progress || 0) < 100).length}
+            icon={<Rocket className="h-5 w-5" />}
+            tone="emerald"
+          />
         </div>
 
-        {/* ── Feature Notice ── */}
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
-          <div className="w-8 h-8 bg-amber-100 rounded-lg flex items-center justify-center text-amber-600 text-lg flex-shrink-0 mt-0.5">🚧</div>
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+            <TriangleAlert className="h-5 w-5" />
+          </span>
           <div>
-            <p className="text-sm font-bold text-amber-900">Assignments Feature Coming Soon</p>
-            <p className="text-xs text-amber-700 mt-0.5">
-              Full assignment submission & grading is under development. Below you can view your course syllabuses and topics to track learning progress.
+            <p className="text-sm font-bold text-amber-900">Assignments feature coming soon</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-amber-700">
+              Online submission and grading are under development. For now, use the syllabuses below to track what you have
+              covered in each course.
             </p>
           </div>
         </div>
 
-        {/* ── Stats ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-          {[
-            { label: 'Active Courses',  value: enrollments.length, gradient: 'from-blue-500 to-indigo-600',   icon: '📘' },
-            { label: 'Total Topics',    value: totalTopics,         gradient: 'from-purple-500 to-pink-600',   icon: '📝' },
-            { label: 'In Progress',     value: enrollments.filter(e => (e.progress || 0) > 0 && (e.progress || 0) < 100).length, gradient: 'from-emerald-500 to-teal-600', icon: '⚡' },
-          ].map(s => (
-            <div key={s.label} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
-              <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${s.gradient} flex items-center justify-center text-xl shadow-md flex-shrink-0`}>
-                {s.icon}
-              </div>
-              <div>
-                <p className="text-2xl font-extrabold text-gray-900">{s.value}</p>
-                <p className="text-xs text-gray-500 font-medium">{s.label}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* ── No Courses State ── */}
         {enrollments.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-16 text-center">
-            <div className="w-20 h-20 bg-purple-50 rounded-3xl flex items-center justify-center text-4xl mx-auto mb-5">📭</div>
-            <h3 className="text-xl font-bold text-gray-900 mb-2">No Active Courses</h3>
-            <p className="text-gray-500 text-sm mb-6 max-w-sm mx-auto">
-              Enroll in a course to see your syllabus topics and track your assignments here.
-            </p>
-            <Link href="/courses" className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/30">
-              Browse Courses →
-            </Link>
+          <div className="card-surface">
+            <EmptyState
+              icon={<GraduationCap className="h-7 w-7" />}
+              title="No active courses"
+              description="Enroll in a course to see its syllabus topics and track your learning progress."
+              action={
+                <Link href="/courses" className="btn-primary">
+                  Browse courses <ArrowRight className="h-4 w-4" />
+                </Link>
+              }
+            />
           </div>
         ) : (
           <>
-            {/* ── Course Tab Selector ── */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-              <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wide mb-3">Select Course</h2>
-              <div className="flex flex-wrap gap-2">
+            <div className="card-surface p-4 sm:p-5">
+              <h2 className="mb-3 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Select course</h2>
+              <div className="hide-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5">
                 <button
+                  type="button"
                   onClick={() => setActiveTab('overview')}
-                  className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
-                    activeTab === 'overview' ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition',
+                    activeTab === 'overview' ? 'bg-brand-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  )}
                 >
-                  📊 Overview
+                  <Layers className="h-4 w-4" /> Overview
                 </button>
-                {enrollments.map(e => (
+                {enrollments.map((e) => (
                   <button
                     key={e.id}
+                    type="button"
                     onClick={() => setActiveTab(e.id)}
-                    className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all truncate max-w-[200px] ${
-                      activeTab === e.id ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
+                    className={cn(
+                      'inline-flex max-w-[220px] shrink-0 items-center gap-2 truncate rounded-xl px-3.5 py-2 text-xs font-bold transition',
+                      activeTab === e.id ? 'bg-brand-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    )}
                   >
-                    {e.course.title}
+                    <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{e.course.title}</span>
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* ── Overview Tab ── */}
             {activeTab === 'overview' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {enrollments.map(e => {
-                  const grad = categoryGradients[e.course.category] || 'from-blue-500 to-indigo-600'
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {enrollments.map((e) => {
+                  const grad = CATEGORY_GRADIENTS[e.course.category] || CATEGORY_GRADIENTS.DIPLOMA
                   const topicCount = e.course.syllabus?.reduce((s, syl) => s + (syl.topics?.length || 0), 0) || 0
                   return (
                     <button
                       key={e.id}
+                      type="button"
                       onClick={() => setActiveTab(e.id)}
-                      className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 text-left hover:shadow-lg hover:-translate-y-0.5 transition-all group"
+                      className="group card-surface p-5 text-left transition hover:-translate-y-0.5 hover:shadow-card"
                     >
-                      <div className="flex items-center gap-4 mb-4">
-                        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${grad} flex items-center justify-center text-xl shadow-md`}>
-                          📘
+                      <div className="mb-4 flex items-center gap-3.5">
+                        <span className={cn('flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md', grad)}>
+                          <BookOpen className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-slate-900 transition-colors group-hover:text-brand-700">
+                            {e.course.title}
+                          </p>
+                          <p className="text-xs text-slate-400">{CATEGORY_LABELS[e.course.category] || e.course.category}</p>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-gray-900 truncate group-hover:text-blue-700 transition-colors">{e.course.title}</p>
-                          <p className="text-xs text-gray-400">{categoryLabels[e.course.category] || e.course.category}</p>
-                        </div>
                       </div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs text-gray-500 font-medium">Progress</span>
-                        <span className="text-xs font-bold text-blue-600">{Math.round(e.progress || 0)}%</span>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <span className="text-xs font-medium text-slate-500">Progress</span>
+                        <span className="text-xs font-bold text-brand-600">{Math.round(e.progress || 0)}%</span>
                       </div>
-                      <div className="h-2 bg-gray-100 rounded-full overflow-hidden mb-3">
-                        <div className={`h-full rounded-full bg-gradient-to-r ${grad}`} style={{ width: `${e.progress || 0}%` }} />
+                      <div className="mb-3 h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className={cn('h-full rounded-full bg-gradient-to-r', grad)}
+                          style={{ width: `${Math.max(0, Math.min(100, e.progress || 0))}%` }}
+                        />
                       </div>
-                      <div className="flex items-center justify-between text-xs text-gray-400">
-                        <span>{e.course.syllabus?.length || 0} chapters · {topicCount} topics</span>
-                        <span className="text-blue-600 font-semibold group-hover:underline">View Syllabus →</span>
+                      <div className="flex items-center justify-between text-xs text-slate-400">
+                        <span>
+                          {e.course.syllabus?.length || 0} chapters · {topicCount} topics
+                        </span>
+                        <span className="flex items-center gap-1 font-bold text-brand-600 group-hover:underline">
+                          View syllabus <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
                       </div>
                     </button>
                   )
@@ -225,86 +259,104 @@ export default function AssignmentsPage() {
               </div>
             )}
 
-            {/* ── Single Course Syllabus Tab ── */}
-            {enrollments.map(e => activeTab === e.id && (
-              <div key={e.id} className="space-y-4">
-                {/* Course header */}
-                <div className={`rounded-2xl p-5 text-white bg-gradient-to-r ${categoryGradients[e.course.category] || 'from-blue-500 to-indigo-600'}`}>
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div>
-                      <p className="text-white/70 text-xs font-semibold uppercase tracking-wide">{categoryLabels[e.course.category]}</p>
-                      <h2 className="text-xl font-extrabold mt-0.5">{e.course.title}</h2>
-                    </div>
-                    <Link href={`/courses/${e.course.slug}`} className="flex-shrink-0 bg-white/20 hover:bg-white/30 border border-white/30 text-white text-sm font-bold px-4 py-2 rounded-xl transition-all">
-                      Go to Course →
-                    </Link>
-                  </div>
-                  <div className="mt-4">
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-white/80">Overall Progress</span>
-                      <span className="font-bold">{Math.round(e.progress || 0)}%</span>
-                    </div>
-                    <div className="h-2.5 bg-white/20 rounded-full overflow-hidden">
-                      <div className="h-full bg-white rounded-full" style={{ width: `${e.progress || 0}%` }} />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Syllabus chapters */}
-                {!e.course.syllabus || e.course.syllabus.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 text-center">
-                    <div className="text-5xl mb-4">📭</div>
-                    <p className="text-gray-700 font-semibold">No syllabus available yet</p>
-                    <p className="text-gray-400 text-sm mt-1">The instructor hasn't added syllabus content yet.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {[...e.course.syllabus].sort((a, b) => a.orderIndex - b.orderIndex).map((chapter, ci) => (
-                      <div key={chapter.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                        {/* Chapter header */}
-                        <div className="bg-gray-50 border-b border-gray-100 px-5 py-4 flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm flex-shrink-0">
-                            {ci + 1}
-                          </div>
-                          <div>
-                            <h3 className="font-bold text-gray-900 text-sm">{chapter.title}</h3>
-                            <p className="text-xs text-gray-400">{chapter.topics?.length || 0} topics</p>
-                          </div>
+            {enrollments.map(
+              (e) =>
+                activeTab === e.id && (
+                  <div key={e.id} className="space-y-4">
+                    <div
+                      className={cn(
+                        'relative overflow-hidden rounded-2xl bg-gradient-to-r p-5 text-white shadow-lg sm:p-6',
+                        CATEGORY_GRADIENTS[e.course.category] || CATEGORY_GRADIENTS.DIPLOMA
+                      )}
+                    >
+                      <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-white/10" />
+                      <div className="relative flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-white/70">
+                            {CATEGORY_LABELS[e.course.category] || e.course.category}
+                          </p>
+                          <h2 className="mt-0.5 text-xl font-extrabold">{e.course.title}</h2>
                         </div>
-
-                        {/* Topics */}
-                        {chapter.topics && chapter.topics.length > 0 ? (
-                          <div className="divide-y divide-gray-50">
-                            {[...chapter.topics].sort((a, b) => a.orderIndex - b.orderIndex).map((topic, ti) => (
-                              <div key={topic.id} className="flex items-center gap-4 px-5 py-3.5 hover:bg-gray-50 transition-colors group">
-                                <div className="w-6 h-6 rounded-full border-2 border-gray-200 group-hover:border-blue-400 flex items-center justify-center text-xs text-gray-400 font-bold flex-shrink-0 transition-colors">
-                                  {ti + 1}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm text-gray-800 font-medium group-hover:text-blue-700 transition-colors">{topic.title}</p>
-                                </div>
-                                {topic.duration && (
-                                  <span className="text-xs text-gray-400 flex-shrink-0 flex items-center gap-1">
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                    </svg>
-                                    {topic.duration}
-                                  </span>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="px-5 py-4 text-center">
-                            <p className="text-xs text-gray-400">No topics in this chapter yet</p>
-                          </div>
-                        )}
+                        <Link
+                          href={`/courses/${e.course.slug}`}
+                          className="shrink-0 rounded-xl border border-white/30 bg-white/15 px-4 py-2 text-sm font-bold text-white transition hover:bg-white/25"
+                        >
+                          Go to course <ArrowRight className="inline h-3.5 w-3.5" />
+                        </Link>
                       </div>
-                    ))}
+                      <div className="relative mt-4">
+                        <div className="mb-1 flex justify-between text-sm">
+                          <span className="text-white/80">Overall progress</span>
+                          <span className="font-bold">{Math.round(e.progress || 0)}%</span>
+                        </div>
+                        <div className="h-2.5 overflow-hidden rounded-full bg-white/20">
+                          <div
+                            className="h-full rounded-full bg-white"
+                            style={{ width: `${Math.max(0, Math.min(100, e.progress || 0))}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {!e.course.syllabus || e.course.syllabus.length === 0 ? (
+                      <div className="card-surface">
+                        <EmptyState
+                          icon={<FolderOpen className="h-7 w-7" />}
+                          title="No syllabus available yet"
+                          description="The instructor hasn't added syllabus content for this course yet."
+                        />
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {[...e.course.syllabus]
+                          .sort((a, b) => a.orderIndex - b.orderIndex)
+                          .map((chapter, ci) => (
+                            <div key={chapter.id} className="card-surface overflow-hidden">
+                              <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4">
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700">
+                                  {ci + 1}
+                                </span>
+                                <div>
+                                  <h3 className="text-sm font-bold text-slate-900">{chapter.title}</h3>
+                                  <p className="text-[11px] text-slate-400">{chapter.topics?.length || 0} topics</p>
+                                </div>
+                              </div>
+
+                              {chapter.topics && chapter.topics.length > 0 ? (
+                                <div className="divide-y divide-slate-50">
+                                  {[...chapter.topics]
+                                    .sort((a, b) => a.orderIndex - b.orderIndex)
+                                    .map((topic, ti) => (
+                                      <div
+                                        key={topic.id}
+                                        className="group flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50"
+                                      >
+                                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-200 text-[10px] font-bold text-slate-400 transition group-hover:border-brand-400 group-hover:text-brand-600">
+                                          {ti + 1}
+                                        </span>
+                                        <p className="min-w-0 flex-1 text-sm font-medium text-slate-800 transition-colors group-hover:text-brand-700">
+                                          {topic.title}
+                                        </p>
+                                        {topic.duration && (
+                                          <span className="flex shrink-0 items-center gap-1 text-[11px] text-slate-400">
+                                            <Clock3 className="h-3 w-3" /> {topic.duration}
+                                          </span>
+                                        )}
+                                      </div>
+                                    ))}
+                                </div>
+                              ) : (
+                                <div className="px-5 py-4 text-center">
+                                  <p className="text-xs text-slate-400">No topics in this chapter yet</p>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            ))}
+                )
+            )}
           </>
         )}
       </div>
