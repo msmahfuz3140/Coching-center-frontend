@@ -106,7 +106,7 @@ export async function POST(request: Request) {
       await notifyEnrolledStudents({
         courseId,
         type: 'video',
-        title: 'ðŸŽ¬ New Video Added',
+        title: 'New Video Added',
         message: `"${title}" has been added to ${course.title} Â· ${subject.name}`,
         excludeUserId: session.user.id,
       })
@@ -189,7 +189,7 @@ export async function PATCH(request: Request) {
       await notifyEnrolledStudents({
         courseId: video.courseId,
         type: 'video',
-        title: 'ðŸŽ¬ Video Updated',
+        title: 'New Video Updated',
         message: `"${video.title}" was updated in ${course?.title || 'your course'}${subject ? ` Â· ${subject.name}` : ''}`,
         excludeUserId: session.user.id,
       })

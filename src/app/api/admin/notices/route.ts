@@ -85,7 +85,7 @@ export async function POST(request: Request) {
         await prisma.notification.createMany({
           data: recipientIds.map(userId => ({
             type: 'notice',
-            title: `ðŸ“¢ New Notice: ${title}`,
+            title: `New Notice: ${title}`,
             message: notice.course
               ? `${notice.course.title}: ${content.slice(0, 120)}${content.length > 120 ? 'â€¦' : ''}`
               : content.slice(0, 120) + (content.length > 120 ? 'â€¦' : ''),
@@ -154,7 +154,7 @@ export async function PATCH(request: Request) {
         await notifyEnrolledStudents({
           courseId: finalCourseId,
           type: 'notice',
-          title: `ðŸ“¢ Notice Updated: ${notice.title}`,
+          title: `Notice Updated: ${notice.title}`,
           message: notice.course
             ? `${notice.course.title}: ${notice.content.slice(0, 120)}${notice.content.length > 120 ? 'â€¦' : ''}`
             : notice.content.slice(0, 120) + (notice.content.length > 120 ? 'â€¦' : ''),
@@ -170,7 +170,7 @@ export async function PATCH(request: Request) {
           await prisma.notification.createMany({
             data: recipientIds.map((userId) => ({
               type: 'notice',
-              title: `ðŸ“¢ Notice Updated: ${notice.title}`,
+              title: `Notice Updated: ${notice.title}`,
               message: notice.content.slice(0, 120) + (notice.content.length > 120 ? 'â€¦' : ''),
               userId,
               courseId: null,

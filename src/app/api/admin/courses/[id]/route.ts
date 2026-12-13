@@ -145,7 +145,7 @@ export async function PATCH(
         await notifyEnrolledStudents({
           courseId: params.id,
           type: 'course_update',
-          title: 'ðŸ“š Course Updated',
+          title: 'Course Updated',
           message: `"${course.title}" has been updated (${changedFields.slice(0, 3).join(', ')})`,
           excludeUserId: session.user.id,
         })
