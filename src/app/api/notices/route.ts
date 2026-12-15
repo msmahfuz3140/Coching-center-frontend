@@ -36,11 +36,20 @@ export async function GET(request: Request) {
       whereClause.push({ courseId: { in: enrolledCourseIds } })
     }
 
+    // Allow small page sizes (dashboards only show a handful) while keeping a
+    // hard upper bound so the full notice history is never shipped by default.
+    const { searchParams } = new URL(request.url)
+    const requestedLimit = parseInt(searchParams.get('limit') || '50', 10)
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.min(Math.max(requestedLimit, 1), 100)
+      : 50
+
     // Get notices: general (courseId is null) OR for enrolled courses
     const notices = await prisma.notice.findMany({
       where: {
         OR: whereClause,
       },
+      take: limit,
       include: {
         author: {
           select: { id: true, name: true, email: true },
@@ -52,7 +61,11 @@ export async function GET(request: Request) {
       orderBy: { createdAt: 'desc' },
     })
 
-    return NextResponse.json({ success: true, notices })
+    // Notices are filtered per enrolled course, so never cache them publicly.
+    return NextResponse.json(
+      { success: true, notices },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    )
   } catch (error) {
     console.error('Error fetching student notices:', error)
     return NextResponse.json({ success: false, error: 'Failed to fetch notices' }, { status: 500 })

@@ -144,32 +144,55 @@ export async function GET(request: Request) {
       where.status = status
     }
 
+    // Only project the course fields the dashboards actually render. The full
+    // `videos` relation used to be returned even though no dashboard page reads
+    // it, which made this endpoint several times larger than necessary.
     const enrollments = await prisma.enrollment.findMany({
       where,
-      include: {
+      select: {
+        id: true,
+        status: true,
+        progress: true,
+        requestMessage: true,
+        responseMessage: true,
+        reviewedAt: true,
+        enrolledAt: true,
+        userId: true,
+        courseId: true,
         course: {
-          include: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            description: true,
+            thumbnail: true,
+            price: true,
+            category: true,
+            semester: true,
+            duration: true,
+            isPublished: true,
             instructor: {
-              select: { id: true, name: true, email: true }
+              select: { id: true, name: true, email: true },
             },
             syllabus: {
               orderBy: { orderIndex: 'asc' },
-              include: {
+              select: {
+                id: true,
+                title: true,
+                orderIndex: true,
                 topics: {
-                  orderBy: { orderIndex: 'asc' }
-                }
-              }
-            },
-            videos: {
-              orderBy: { orderIndex: 'asc' }
+                  orderBy: { orderIndex: 'asc' },
+                  select: { id: true, title: true, orderIndex: true },
+                },
+              },
             },
             _count: {
-              select: { enrollments: true, videos: true }
-            }
-          }
-        }
+              select: { enrollments: true, videos: true },
+            },
+          },
+        },
       },
-      orderBy: { enrolledAt: 'desc' }
+      orderBy: { enrolledAt: 'desc' },
     })
 
     // Only show course content (videos, syllabus) for APPROVED enrollments
@@ -180,7 +203,6 @@ export async function GET(request: Request) {
           ...rest,
           course: {
             ...course,
-            videos: [],
             syllabus: []
           }
         }
@@ -188,7 +210,10 @@ export async function GET(request: Request) {
       return enrollment
     })
 
-    return NextResponse.json(sanitized)
+    // Per-user data: never cache publicly.
+    return NextResponse.json(sanitized, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    })
   } catch (error) {
     console.error('Error fetching enrollments:', error)
     return NextResponse.json({ error: 'Failed to fetch enrollments' }, { status: 500 })

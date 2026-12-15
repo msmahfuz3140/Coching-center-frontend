@@ -15,22 +15,37 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url)
-    const limit = parseInt(searchParams.get('limit') || '20')
+    const parsedLimit = parseInt(searchParams.get('limit') || '20', 10)
+    // Cap the page size so a client cannot request the entire history.
+    const limit = Number.isFinite(parsedLimit)
+      ? Math.min(Math.max(parsedLimit, 1), 50)
+      : 20
 
-    const notifications = await prisma.notification.findMany({
-      where: { userId: session.user.id },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-      include: {
-        course: { select: { id: true, title: true, slug: true } }
-      }
-    })
+    const [notifications, unreadCount] = await Promise.all([
+      prisma.notification.findMany({
+        where: { userId: session.user.id },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        select: {
+          id: true,
+          type: true,
+          title: true,
+          message: true,
+          isRead: true,
+          createdAt: true,
+          courseId: true,
+          course: { select: { id: true, title: true, slug: true } },
+        },
+      }),
+      prisma.notification.count({
+        where: { userId: session.user.id, isRead: false },
+      }),
+    ])
 
-    const unreadCount = await prisma.notification.count({
-      where: { userId: session.user.id, isRead: false }
-    })
-
-    return NextResponse.json({ notifications, unreadCount })
+    return NextResponse.json(
+      { notifications, unreadCount },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    )
   } catch (error) {
     console.error('Error fetching notifications:', error)
     return NextResponse.json({ error: 'Failed to fetch notifications' }, { status: 500 })

@@ -34,7 +34,11 @@ export async function GET(request: Request) {
       },
     })
 
-    return NextResponse.json({ success: true, users })
+    // Admin data: never cached by browsers or the CDN.
+    return NextResponse.json(
+      { success: true, users },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    )
   } catch (error) {
     console.error('Get users error', error)
     return NextResponse.json({ success: false, message: 'Failed to load users.' }, { status: 500 })

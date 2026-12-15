@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { authClient } from '@/lib/auth-client'
+import { getSessionShared } from '@/lib/sessionClient'
+import { fetchEnrollments } from '@/lib/enrollmentClient'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import PageHeader from '@/components/ui/PageHeader'
 import StatCard from '@/components/ui/StatCard'
@@ -77,18 +78,15 @@ export default function AssignmentsPage() {
   useEffect(() => {
     async function init() {
       try {
-        const { data } = await authClient.getSession()
+        const { data } = await getSessionShared()
         if (!data) {
           router.push('/login')
           return
         }
 
-        const res = await fetch('/api/enrollments')
-        if (res.ok) {
-          const json = await res.json()
-          const approved = (Array.isArray(json) ? json : []).filter((e: Enrollment) => e.status === 'APPROVED')
-          setEnrollments(approved)
-        }
+        const enrollmentsData = await fetchEnrollments()
+        const approved = (enrollmentsData as Enrollment[]).filter((e) => e.status === 'APPROVED')
+        setEnrollments(approved)
       } catch (err) {
         console.error(err)
       } finally {

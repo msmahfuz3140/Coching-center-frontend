@@ -12,17 +12,26 @@ export async function GET() {
       prisma.enrollment.count({ where: { status: 'PENDING' } }),
     ])
 
-    return NextResponse.json({
-      success: true,
-      stats: {
-        totalUsers,
-        totalCourses,
-        totalEnrollments,
-        approvedEnrollments,
-        pendingEnrollments,
-        rejectedEnrollments: totalEnrollments - approvedEnrollments - pendingEnrollments,
+    // Internal business metrics: keep the short cache browser-side only so a
+    // shared CDN cache never stores admin figures.
+    return NextResponse.json(
+      {
+        success: true,
+        stats: {
+          totalUsers,
+          totalCourses,
+          totalEnrollments,
+          approvedEnrollments,
+          pendingEnrollments,
+          rejectedEnrollments: totalEnrollments - approvedEnrollments - pendingEnrollments,
+        },
       },
-    })
+      {
+        headers: {
+          'Cache-Control': 'private, max-age=30, must-revalidate',
+        },
+      }
+    )
   } catch (error) {
     console.error('Error fetching admin stats:', error)
     return NextResponse.json({ success: false, error: 'Failed to fetch stats' }, { status: 500 })

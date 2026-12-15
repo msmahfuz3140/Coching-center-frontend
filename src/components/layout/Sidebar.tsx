@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -21,7 +21,12 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
-import { authClient } from '@/lib/auth-client'
+import { getSessionShared } from '@/lib/sessionClient'
+import {
+  activateNotifications,
+  getNotificationsState,
+  subscribeNotifications,
+} from '@/lib/notificationsClient'
 import { PROFILE_IMAGE_UPDATED_EVENT } from '@/lib/authEvents'
 import Avatar from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
@@ -76,12 +81,17 @@ export default function Sidebar() {
   const [session, setSession] = useState<any>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isCollapsed, setIsCollapsed] = useState(false)
-  const [unreadCount, setUnreadCount] = useState(0)
   const [isMobileOpen, setIsMobileOpen] = useState(false)
+  // Shared with the navbar bell so both use one polling loop.
+  const unreadCount = useSyncExternalStore(
+    subscribeNotifications,
+    () => getNotificationsState().unreadCount,
+    () => 0
+  )
 
   const loadSession = async () => {
     try {
-      const { data } = await authClient.getSession()
+      const { data } = await getSessionShared()
       setSession(data)
     } catch {
       setSession(null)
@@ -119,23 +129,7 @@ export default function Sidebar() {
 
   useEffect(() => {
     if (!session?.user) return
-    let alive = true
-    async function fetchUnread() {
-      try {
-        const res = await fetch('/api/notifications?limit=1')
-        if (!res.ok) return
-        const data = await res.json()
-        if (alive) setUnreadCount(data.unreadCount || 0)
-      } catch {
-        /* ignore */
-      }
-    }
-    fetchUnread()
-    const interval = setInterval(fetchUnread, 20000)
-    return () => {
-      alive = false
-      clearInterval(interval)
-    }
+    return activateNotifications()
   }, [session?.user])
 
   useEffect(() => {

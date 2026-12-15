@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
-import { authClient } from '@/lib/auth-client'
+import { getSessionShared } from '@/lib/sessionClient'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import PageHeader from '@/components/ui/PageHeader'
@@ -83,7 +83,7 @@ export default function AdminUsersPage() {
   useEffect(() => {
     const init = async () => {
       try {
-        const { data } = await authClient.getSession()
+        const { data } = await getSessionShared()
         if (!data) {
           router.push('/login')
           return

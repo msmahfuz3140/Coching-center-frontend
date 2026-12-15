@@ -39,11 +39,14 @@ export async function GET(request: Request) {
 
         const approvedCourseIds = new Set(approvedEnrollments.map((e) => e.courseId))
 
-        return NextResponse.json({
-            success: true,
-            courses,
-            approvedCourseIds: Array.from(approvedCourseIds),
-        })
+        return NextResponse.json(
+            {
+                success: true,
+                courses,
+                approvedCourseIds: Array.from(approvedCourseIds),
+            },
+            { headers: { 'Cache-Control': 'private, no-store' } }
+        )
     } catch (error) {
         console.error('Get course access error', error)
         return NextResponse.json({ success: false, message: 'Failed to load course access.' }, { status: 500 })

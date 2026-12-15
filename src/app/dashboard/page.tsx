@@ -1,10 +1,15 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import DashboardLayout from '@/components/layout/DashboardLayout'
-import { authClient } from '@/lib/auth-client'
+import { getSessionShared } from '@/lib/sessionClient'
+import { fetchEnrollments } from '@/lib/enrollmentClient'
+import {
+  getNotificationsState,
+  subscribeNotifications,
+} from '@/lib/notificationsClient'
 import StatCard from '@/components/ui/StatCard'
 import EmptyState from '@/components/ui/EmptyState'
 import Avatar from '@/components/ui/Avatar'
@@ -47,16 +52,6 @@ interface Enrollment {
     category: string
     thumbnail?: string | null
   }
-}
-
-interface AppNotification {
-  id: string
-  type: string
-  title: string
-  message: string
-  isRead: boolean
-  createdAt: string
-  course: { id: string; title: string; slug: string } | null
 }
 
 interface SessionUser {
@@ -106,36 +101,39 @@ export default function DashboardPage() {
   const router = useRouter()
   const [user, setUser] = useState<SessionUser | null>(null)
   const [notices, setNotices] = useState<Notice[]>([])
-  const [notifications, setNotifications] = useState<AppNotification[]>([])
-  const [unreadCount, setUnreadCount] = useState(0)
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
   const [isLoading, setIsLoading] = useState(true)
+
+  // The navbar bell and sidebar already poll the shared notification store, so
+  // this page reads from it instead of issuing a duplicate request.
+  const {
+    notifications,
+    unreadCount,
+    loaded: notificationsLoaded,
+  } = useSyncExternalStore(
+    subscribeNotifications,
+    getNotificationsState,
+    getNotificationsState
+  )
 
   useEffect(() => {
     async function init() {
       try {
-        const { data } = await authClient.getSession()
+        const { data } = await getSessionShared()
         if (!data) {
           router.push('/login')
           return
         }
         setUser(data.user as SessionUser)
 
-        const [noticeRes, enrollRes, notifRes] = await Promise.all([
-          fetch('/api/notices'),
-          fetch('/api/enrollments'),
-          fetch('/api/notifications?limit=5'),
+        const [noticeRes, enrollmentsData] = await Promise.all([
+          fetch('/api/notices?limit=4'),
+          fetchEnrollments(),
         ])
         const noticeData = await noticeRes.json()
-        const enrollData = await enrollRes.json()
-        const notifData = notifRes.ok
-          ? await notifRes.json()
-          : { notifications: [], unreadCount: 0 }
 
         if (noticeData.success) setNotices(noticeData.notices.slice(0, 4))
-        if (Array.isArray(enrollData)) setEnrollments(enrollData)
-        setNotifications(notifData.notifications || [])
-        setUnreadCount(notifData.unreadCount || 0)
+        setEnrollments(enrollmentsData as Enrollment[])
       } catch (err) {
         console.error(err)
       } finally {
@@ -408,7 +406,13 @@ export default function DashboardPage() {
                 </Link>
               </div>
 
-              {notifications.length === 0 ? (
+              {!notificationsLoaded ? (
+                <div className="space-y-2">
+                  {Array.from({ length: 3 }).map((_, index) => (
+                    <div key={index} className="skeleton h-[68px] w-full rounded-xl" />
+                  ))}
+                </div>
+              ) : notifications.length === 0 ? (
                 <EmptyState
                   icon={<Bell className="h-7 w-7" />}
                   title="No notifications yet"

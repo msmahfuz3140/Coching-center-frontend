@@ -1,24 +1,19 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
 // GET /api/courses - Get all published courses (public)
+// Public and non-personalized: safe to cache at the CDN. No session lookup is
+// needed here, which keeps this endpoint free of auth/DB overhead.
 export async function GET(request: Request) {
   try {
-
-    const session = await auth.api.getSession({
-      headers: request.headers
-    })
-
     const { searchParams } = new URL(request.url)
     const category = searchParams.get('category')
     const semester = searchParams.get('semester')
     const search = searchParams.get('search')
 
-
     // Build filter
     const where: any = {
-      isPublished: true // Only show published courses to public
+      isPublished: true, // Only show published courses to public
     }
 
     if (category) {
@@ -33,33 +28,42 @@ export async function GET(request: Request) {
     }
 
     if (search) {
-
       where.OR = [
         { title: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } }
+        { description: { contains: search, mode: 'insensitive' } },
       ]
     }
 
+    // Only send the fields the catalogue UI renders. Avoids shipping syllabus,
+    // requirements and other heavy course data on every list request.
     const courses = await prisma.course.findMany({
       where,
-      include: {
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        thumbnail: true,
+        price: true,
+        category: true,
+        semester: true,
+        duration: true,
+        isPublished: true,
         instructor: {
-          select: { id: true, name: true, email: true, phone: true }
-        },
-        syllabus: {
-          orderBy: { orderIndex: 'asc' }
+          select: { id: true, name: true, email: true, phone: true },
         },
         _count: {
-          select: { enrollments: true, videos: true }
-        }
+          select: { enrollments: true, videos: true },
+        },
       },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc' },
     })
 
-    // Public, non-personalized list: safe to cache in the browser/CDN for a short time.
+    // Public, non-personalized list: cache in the browser/CDN and serve stale
+    // while revalidating so repeated visits never hit the function.
     return NextResponse.json(courses, {
       headers: {
-        'Cache-Control': 'public, max-age=30, s-maxage=120, stale-while-revalidate=300',
+        'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
       },
     })
   } catch (error) {

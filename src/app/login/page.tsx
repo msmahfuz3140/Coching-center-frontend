@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import { AtSign, Eye, EyeOff, Lock, LogIn } from 'lucide-react'
 
 import { authClient } from '@/lib/auth-client'
+import { getSessionShared, invalidateSessionCache } from '@/lib/sessionClient'
 import AuthShell from '@/components/auth/AuthShell'
 
 export default function LoginPage() {
@@ -92,17 +93,20 @@ export default function LoginPage() {
       }
 
       // Retrieve user details from response or session
+      // The session just changed, so drop any cached lookup first.
+      invalidateSessionCache()
       let role = loggedUser?.role
       let isBlocked = loggedUser?.isBlocked
 
       if (!role) {
-        const { data: sessionData } = await authClient.getSession()
+        const { data: sessionData } = await getSessionShared()
         role = sessionData?.user?.role
         isBlocked = (sessionData?.user as any)?.isBlocked
       }
 
       if (isBlocked) {
         await authClient.signOut()
+        invalidateSessionCache()
         throw new Error('Your account has been blocked by the admin.')
       }
 

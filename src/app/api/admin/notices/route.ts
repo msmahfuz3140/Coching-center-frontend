@@ -3,9 +3,17 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { notifyEnrolledStudents } from '@/lib/notifyStudents'
 
-// GET /api/admin/notices - Get all notices
-export async function GET() {
+// GET /api/admin/notices - Get all notices (admin only)
+export async function GET(request: Request) {
   try {
+    const session = await auth.api.getSession({ headers: request.headers })
+    if (!session?.user) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+    }
+    if ((session.user as { role?: string })?.role !== 'ADMIN') {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+    }
+
     const notices = await prisma.notice.findMany({
       include: {
         author: {
@@ -15,9 +23,14 @@ export async function GET() {
           select: { id: true, title: true, slug: true }
         }
       },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc' },
+      take: 100,
     })
-    return NextResponse.json({ success: true, notices })
+    // Admin data: never cached by browsers or the CDN.
+    return NextResponse.json(
+      { success: true, notices },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    )
   } catch (error) {
     console.error('Error fetching notices:', error)
     return NextResponse.json({ success: false, error: 'Failed to fetch notices' }, { status: 500 })

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import {
   Bell,
@@ -13,16 +13,14 @@ import {
   XCircle,
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
-
-interface Notification {
-  id: string
-  type: string
-  title: string
-  message: string
-  isRead: boolean
-  createdAt: string
-  course: { id: string; title: string; slug: string } | null
-}
+import {
+  activateNotifications,
+  getNotificationsState,
+  markAllNotificationsRead,
+  markNotificationRead,
+  subscribeNotifications,
+  type AppNotification,
+} from '@/lib/notificationsClient'
 
 function timeAgo(d: string) {
   const diff = Date.now() - new Date(d).getTime()
@@ -43,33 +41,16 @@ const TYPE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
 }
 
 export default function NotificationBell() {
-  const [notifications, setNotifications] = useState<Notification[]>([])
-  const [unreadCount, setUnreadCount] = useState(0)
+  const { notifications, unreadCount, loaded } = useSyncExternalStore(
+    subscribeNotifications,
+    getNotificationsState,
+    getNotificationsState
+  )
   const [isOpen, setIsOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
-  const [loaded, setLoaded] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
-  const fetchNotifications = useCallback(async () => {
-    try {
-      const res = await fetch('/api/notifications?limit=10')
-      if (!res.ok) return
-      const data = await res.json()
-      setNotifications(data.notifications || [])
-      setUnreadCount(data.unreadCount || 0)
-    } catch {
-      /* silently fail */
-    } finally {
-      setLoaded(true)
-    }
-  }, [])
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchNotifications()
-    const interval = setInterval(fetchNotifications, 20000)
-    return () => clearInterval(interval)
-  }, [fetchNotifications])
+  useEffect(() => activateNotifications(), [])
 
   useEffect(() => {
     function handleClick(event: MouseEvent) {
@@ -84,26 +65,14 @@ export default function NotificationBell() {
   async function markAllRead() {
     setIsLoading(true)
     try {
-      await fetch('/api/notifications', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ markAllRead: true }),
-      })
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
-      setUnreadCount(0)
+      await markAllNotificationsRead()
     } finally {
       setIsLoading(false)
     }
   }
 
   async function markOneRead(id: string) {
-    await fetch('/api/notifications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    })
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)))
-    setUnreadCount((prev) => Math.max(0, prev - 1))
+    await markNotificationRead(id)
   }
 
   return (
@@ -171,7 +140,7 @@ export default function NotificationBell() {
                 <p className="mt-1 text-xs text-slate-400">We will let you know when something happens.</p>
               </div>
             ) : (
-              notifications.map((n) => {
+              notifications.map((n: AppNotification) => {
                 const Icon = TYPE_ICON[n.type] || Bell
                 return (
                   <button

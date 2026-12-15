@@ -53,7 +53,8 @@ export async function GET(request: Request) {
       orderBy: { enrolledAt: 'desc' }
     })
 
-    return NextResponse.json(enrollments)
+    // Admin data: never cached by browsers or the CDN.
+    return NextResponse.json(enrollments, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     console.error('Error fetching enrollments:', error)
     return NextResponse.json({ error: 'Failed to fetch enrollments' }, { status: 500 })

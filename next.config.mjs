@@ -8,6 +8,13 @@ const nextConfig = {
   // Optimize large icon/UI packages so only the used modules are bundled.
   experimental: {
     optimizePackageImports: ['lucide-react'],
+    // Reuse client-side router cache for a short window so back/forward and
+    // repeated in-app navigation do not re-request the same RSC payload from
+    // the origin. Pages that need fresh data fetch it client-side anyway.
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
   },
 
   images: {

@@ -13,6 +13,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
+import { getSessionShared } from '@/lib/sessionClient'
 import NotificationBell from '@/components/NotificationBell'
 import Avatar from '@/components/ui/Avatar'
 import { PROFILE_IMAGE_UPDATED_EVENT } from '@/lib/authEvents'
@@ -44,7 +45,7 @@ export default function DashboardTopBar() {
   useEffect(() => {
     const loadSession = async () => {
       try {
-        const { data } = await authClient.getSession()
+        const { data } = await getSessionShared()
         if (data?.user && (data.user as any).isBlocked) {
           await authClient.signOut()
           toast.error('Your account has been blocked by the admin.')

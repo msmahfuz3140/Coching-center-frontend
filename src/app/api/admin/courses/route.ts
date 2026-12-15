@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { revalidatePath } from 'next/cache'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
@@ -29,7 +30,8 @@ export async function GET(request: Request) {
       orderBy: { createdAt: 'desc' }
     })
 
-    return NextResponse.json(courses)
+    // Admin data: never cached by browsers or the CDN.
+    return NextResponse.json(courses, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     console.error('Error fetching courses:', error)
     return NextResponse.json({ error: 'Failed to fetch courses' }, { status: 500 })
@@ -117,6 +119,10 @@ export async function POST(request: Request) {
         }
       }
     })
+
+    // The public catalogue is statically rendered; refresh it right away
+    // instead of waiting for the ISR window to expire.
+    revalidatePath('/courses')
 
     return NextResponse.json(course, { status: 201 })
   } catch (error) {

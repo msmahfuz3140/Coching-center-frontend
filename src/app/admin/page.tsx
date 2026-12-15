@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { authClient } from '@/lib/auth-client'
+import { getSessionShared } from '@/lib/sessionClient'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import PageHeader from '@/components/ui/PageHeader'
 import StatCard from '@/components/ui/StatCard'
@@ -61,7 +61,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     const init = async () => {
       try {
-        const { data } = await authClient.getSession()
+        const { data } = await getSessionShared()
         if (!data) {
           router.push('/login')
           return

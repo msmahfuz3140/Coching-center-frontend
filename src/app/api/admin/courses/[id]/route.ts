@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { revalidatePath } from 'next/cache'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { notifyEnrolledStudents } from '@/lib/notifyStudents'
@@ -154,6 +155,10 @@ export async function PATCH(
       console.error('Course update notification error:', notifErr)
     }
 
+    // Refresh the statically rendered catalogue and course page now.
+    revalidatePath('/courses')
+    revalidatePath(`/courses/${course.slug}`)
+
     return NextResponse.json(course)
   } catch (error) {
     console.error('Error updating course:', error)
@@ -193,6 +198,9 @@ export async function DELETE(
     await prisma.course.delete({
       where: { id: params.id }
     })
+
+    revalidatePath('/courses')
+    revalidatePath(`/courses/${existingCourse.slug}`)
 
     return NextResponse.json({ message: 'Course deleted successfully' })
   } catch (error) {

@@ -40,8 +40,24 @@ export async function GET(
             _count: { select: { videos: true } }
           }
         },
+        // Only legacy videos (no subject folder) are rendered directly from
+        // this payload. Subject videos load page-by-page from
+        // /api/courses/[slug]/videos, so including them here duplicated data.
         videos: {
-          orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }]
+          where: {
+            OR: [{ subjectId: null }, { subjectId: { isSet: false } }],
+          },
+          orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            youtubeUrl: true,
+            duration: true,
+            orderIndex: true,
+            isFree: true,
+            subjectId: true,
+          },
         },
         _count: {
           select: { enrollments: true, videos: true }

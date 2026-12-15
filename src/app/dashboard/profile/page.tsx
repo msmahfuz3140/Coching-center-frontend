@@ -1,9 +1,15 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { authClient } from '@/lib/auth-client'
+import { getSessionShared } from '@/lib/sessionClient'
+import { fetchEnrollments } from '@/lib/enrollmentClient'
+import {
+  getNotificationsState,
+  subscribeNotifications,
+} from '@/lib/notificationsClient'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import toast from 'react-hot-toast'
 import StatCard from '@/components/ui/StatCard'
@@ -58,15 +64,6 @@ type AdminStats = {
   pendingEnrollments: number
 }
 
-type AppNotification = {
-  id: string
-  type: string
-  title: string
-  message: string
-  isRead: boolean
-  createdAt: string
-}
-
 export default function ProfilePage() {
   const router = useRouter()
   const [user, setUser] = useState<SessionUser | null>(null)
@@ -81,8 +78,14 @@ export default function ProfilePage() {
     pendingCount: 0,
   })
   const [adminStats, setAdminStats] = useState<AdminStats | null>(null)
-  const [unreadNotifications, setUnreadNotifications] = useState(0)
-  const [recentNotifications, setRecentNotifications] = useState<AppNotification[]>([])
+  // Notification data comes from the shared polling store, so this page does
+  // not fire its own extra request.
+  const { notifications: recentNotifications, unreadCount: unreadNotifications } =
+    useSyncExternalStore(
+      subscribeNotifications,
+      getNotificationsState,
+      getNotificationsState
+    )
   const [isChangingPassword, setIsChangingPassword] = useState(false)
   const [oldPassword, setOldPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -124,7 +127,7 @@ export default function ProfilePage() {
   useEffect(() => {
     async function init() {
       try {
-        const { data } = await authClient.getSession()
+        const { data } = await getSessionShared()
         if (!data) {
           router.push('/login')
           return
@@ -139,21 +142,12 @@ export default function ProfilePage() {
           const d = await res.json()
           if (d.success) setAdminStats(d.stats)
         } else {
-          const res = await fetch('/api/enrollments')
-          const d = await res.json()
-          const enrollments: { status: string }[] = Array.isArray(d) ? d : d.enrollments || []
+          const enrollments = (await fetchEnrollments()) as { status: string }[]
           setEnrollmentStats({
             enrolledCount: enrollments.filter((e) => e.status === 'APPROVED').length,
             completedCount: enrollments.filter((e) => e.status === 'COMPLETED').length,
             pendingCount: enrollments.filter((e) => e.status === 'PENDING').length,
           })
-
-          const notifRes = await fetch('/api/notifications?limit=5')
-          if (notifRes.ok) {
-            const notifData = await notifRes.json()
-            setUnreadNotifications(notifData.unreadCount || 0)
-            setRecentNotifications(notifData.notifications || [])
-          }
         }
       } catch (err) {
         console.error(err)
