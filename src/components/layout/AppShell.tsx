@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
+import InstallAppBanner from '@/components/pwa/InstallAppBanner'
 
 const AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/verify-email']
 
@@ -25,8 +26,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <InstallAppBanner />
       <Navbar />
-      <main className="flex-1 pt-16 md:pt-20">{children}</main>
+      <main className="site-main flex-1 pt-16 md:pt-20">{children}</main>
       <Footer />
     </>
   )

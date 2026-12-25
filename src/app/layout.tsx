@@ -39,6 +39,11 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "Polytechnic Education Coaching Center" }],
   creator: "Polytechnic Education Coaching Center",
+  appleWebApp: {
+    capable: true,
+    title: "PECC LMS",
+    statusBarStyle: "default",
+  },
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -75,6 +80,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col overflow-x-hidden bg-[var(--background)] text-slate-900">
+        {/* Capture the install prompt as early as possible (before hydration) so
+            the install banner always has access to the native install dialog. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__peccInstallPrompt=e;window.dispatchEvent(new Event('pecc:install-available'));});`,
+          }}
+        />
         <AppShell>{children}</AppShell>
         <Toaster
           position="top-right"

@@ -123,7 +123,7 @@ export async function GET(
         hasMore: page * limit < total,
         hasAccess,
       },
-      { headers: { 'Cache-Control': 'private, no-store' } }
+      { headers: { 'Cache-Control': 'private, max-age=15, stale-while-revalidate=30' } }
     )
   } catch (error) {
     console.error('Error fetching subject videos:', error)

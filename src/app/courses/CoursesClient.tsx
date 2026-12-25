@@ -182,6 +182,7 @@ export default function CoursesPage({ initialCourses }: { initialCourses: Course
         }
         throw new Error(msg)
       }
+      invalidateEnrollments()
       toast.success('Enrollment request sent!')
       setIsEnrollModalOpen(false)
     } catch (err: any) {

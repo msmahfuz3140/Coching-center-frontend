@@ -109,7 +109,7 @@ export default function Navbar() {
     <>
       <header
         className={cn(
-          'fixed inset-x-0 top-0 z-50 transition-all duration-300',
+          'site-header fixed inset-x-0 top-0 z-50 transition-all duration-300',
           scrolled
             ? 'border-b border-slate-200/70 bg-white/85 shadow-[0_10px_40px_-24px_rgba(15,23,42,.45)] backdrop-blur-xl'
             : 'border-b border-transparent bg-white/70 backdrop-blur-md'

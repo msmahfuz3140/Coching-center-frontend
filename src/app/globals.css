@@ -247,6 +247,20 @@ body {
   mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
 }
 
+/* PWA install banner: while visible it sits above the fixed navbar, so push the
+   navbar and the public page content down by the banner height. */
+.pwa-banner-open .site-header {
+  top: var(--pwa-banner-h, 52px);
+}
+.pwa-banner-open .site-main {
+  padding-top: calc(4rem + var(--pwa-banner-h, 52px));
+}
+@media (min-width: 768px) {
+  .pwa-banner-open .site-main {
+    padding-top: calc(5rem + var(--pwa-banner-h, 52px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;

@@ -36,6 +36,21 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // Service worker must always be revalidated so updates roll out promptly.
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
+      },
+      {
+        // PWA icons: stable file names, cached for a day and refreshed in background.
+        source: '/icons/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
+        ],
+      },
+      {
         // Uploaded files never change name, so they can be cached permanently.
         source: '/uploads/:path*',
         headers: [
