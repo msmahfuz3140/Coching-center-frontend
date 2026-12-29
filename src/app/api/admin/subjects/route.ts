@@ -11,7 +11,7 @@ async function requireAdmin(request: Request) {
     return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) } as const
   }
     if ((session.user as { isBlocked?: boolean }).isBlocked) {
-      return NextResponse.json({ error: 'Your account has been blocked.' }, { status: 403 })
+      return { error: NextResponse.json({ error: 'Your account has been blocked.' }, { status: 403 }) } as const
     }
   if ((session.user as { role?: string })?.role !== 'ADMIN' && (session.user as { role?: string })?.role !== 'superadmin') {
     return { error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) } as const
