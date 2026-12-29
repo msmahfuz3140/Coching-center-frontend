@@ -4,11 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "test:email": "node scripts/test-email.mjs",
-    "test:unit": "node --test tests/enrollment-access.test.mjs"
+    "test:unit": "node --test tests/enrollment-access.test.mjs",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.6.20",
