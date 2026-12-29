@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { isEnrollmentStatus } from '@/lib/enrollmentAccess'
+import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rateLimit'
 
 // POST /api/enrollments - Request enrollment in a course
 export async function POST(request: Request) {
@@ -24,16 +26,20 @@ export async function POST(request: Request) {
     }
     
     if (!session?.user) {
-      console.error('Enrollment POST - No session found. Auth header:', request.headers.get('Authorization')?.slice(0,20), 'Cookie:', request.headers.get('cookie')?.slice(0,50))
       return NextResponse.json({ error: 'Unauthorized - Please login first' }, { status: 401 })
     }
+
+    const limit = checkRateLimit(`enroll:${session.user.id}:${clientIp(request)}`, 20, 60_000)
+    if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds)
 
     if ((session.user as any).isBlocked) {
       return NextResponse.json({ error: 'Your account has been blocked.' }, { status: 403 })
     }
 
-    const body = await request.json()
-    const { courseId, requestMessage } = body
+    const body = await request.json().catch(() => null)
+    const courseId = typeof body?.courseId === 'string' ? body.courseId : ''
+    const requestMessage =
+      typeof body?.requestMessage === 'string' ? body.requestMessage.slice(0, 1000) : undefined
 
     if (!courseId) {
       return NextResponse.json({ error: 'Course ID is required' }, { status: 400 })
@@ -70,10 +76,11 @@ export async function POST(request: Request) {
       if (existingEnrollment.status === 'PENDING') {
         return NextResponse.json({ error: 'You already have a pending enrollment request for this course' }, { status: 400 })
       }
-      if (existingEnrollment.status === 'REJECTED') {
-        // Allow re-requesting if previously rejected - update the existing record
-        const updated = await prisma.enrollment.update({
-          where: { id: existingEnrollment.id },
+      if (existingEnrollment.status === 'REJECTED' || existingEnrollment.status === 'REVOKED') {
+        // Allow re-requesting after rejection/revocation. Guarded update so a
+        // concurrent admin approval can never be overwritten back to PENDING.
+        const { count } = await prisma.enrollment.updateMany({
+          where: { id: existingEnrollment.id, status: existingEnrollment.status },
           data: {
             status: 'PENDING',
             requestMessage: requestMessage || 'Re-requesting enrollment',
@@ -81,18 +88,26 @@ export async function POST(request: Request) {
             reviewedBy: null,
             reviewedAt: null
           },
-          include: {
-            course: {
-              select: { id: true, title: true, slug: true }
-            }
-          }
         })
-        return NextResponse.json(updated, { status: 200 })
+        if (count === 0) {
+          return NextResponse.json(
+            { error: 'Your enrollment was just updated by an admin. Refresh to see the latest status.' },
+            { status: 409 }
+          )
+        }
+        const updated = await prisma.enrollment.findUnique({
+          where: { id: existingEnrollment.id },
+          include: { course: { select: { id: true, title: true, slug: true } } },
+        })
+        return NextResponse.json(updated, { status: 200, headers: { 'Cache-Control': 'private, no-store' } })
       }
     }
 
-    // Create enrollment request
-    const enrollment = await prisma.enrollment.create({
+    // Create enrollment request (unique [userId, courseId] prevents duplicates;
+    // a concurrent double-submit surfaces as P2002 and is handled below)
+    let enrollment
+    try {
+      enrollment = await prisma.enrollment.create({
       data: {
         userId: session.user.id,
         courseId: courseId,
@@ -100,21 +115,30 @@ export async function POST(request: Request) {
         requestMessage: requestMessage || 'Requesting enrollment access',
         progress: 0
       },
-      include: {
-        course: {
-          select: {
-            id: true,
-            title: true,
-            slug: true
+        include: {
+          course: {
+            select: {
+              id: true,
+              title: true,
+              slug: true
+            }
           }
         }
+      })
+    } catch (createError: any) {
+      if (createError?.code === 'P2002') {
+        return NextResponse.json(
+          { error: 'You already have an enrollment request for this course' },
+          { status: 409 }
+        )
       }
-    })
+      throw createError
+    }
 
-    return NextResponse.json({ 
+    return NextResponse.json({
       message: 'Enrollment request submitted successfully. Waiting for admin approval.',
-      enrollment 
-    }, { status: 201 })
+      enrollment
+    }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     console.error('Error requesting enrollment:', error)
     return NextResponse.json({ error: 'Failed to request enrollment' }, { status: 500 })
@@ -139,6 +163,9 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status')
 
+    if (status && !isEnrollmentStatus(status)) {
+      return NextResponse.json({ error: 'Invalid status filter' }, { status: 400 })
+    }
     const where: any = { userId: session.user.id }
     if (status) {
       where.status = status

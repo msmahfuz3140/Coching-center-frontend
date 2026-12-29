@@ -28,7 +28,7 @@ interface Enrollment {
   userId: string
   courseId: string
   enrolledAt: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED'
   requestMessage: string | null
   responseMessage: string | null
   user: { id: string; name: string | null; email: string }
@@ -39,6 +39,7 @@ const STATUS_META = {
   PENDING: { label: 'Pending', color: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500', icon: Clock3 },
   APPROVED: { label: 'Approved', color: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500', icon: CheckCircle2 },
   REJECTED: { label: 'Rejected', color: 'bg-rose-50 text-rose-700', dot: 'bg-rose-500', icon: XCircle },
+  REVOKED: { label: 'Revoked', color: 'bg-slate-100 text-slate-600', dot: 'bg-slate-400', icon: XCircle },
 }
 
 function fmt(d: string) {
@@ -53,7 +54,7 @@ export default function AdminEnrollmentsPage() {
   const [search, setSearch] = useState('')
   const [processingId, setProcessingId] = useState<string | null>(null)
   const [showModal, setShowModal] = useState<Enrollment | null>(null)
-  const [modalAction, setModalAction] = useState<'approve' | 'reject' | null>(null)
+  const [modalAction, setModalAction] = useState<'approve' | 'reject' | 'revoke' | null>(null)
   const [responseText, setResponseText] = useState('')
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
   const router = useRouter()
@@ -84,7 +85,7 @@ export default function AdminEnrollmentsPage() {
     if (!session) return
     async function load() {
       try {
-        const res = await fetch('/api/admin/enrollments')
+        const res = await fetch('/api/admin/enrollments?limit=500', { cache: 'no-store' })
         if (!res.ok) throw new Error('Failed')
         setEnrollments(await res.json())
       } catch {
@@ -128,7 +129,7 @@ export default function AdminEnrollmentsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           enrollmentId: showModal.id,
-          status: modalAction === 'approve' ? 'APPROVED' : 'REJECTED',
+          status: modalAction === 'approve' ? 'APPROVED' : modalAction === 'revoke' ? 'REVOKED' : 'REJECTED',
           responseMessage: responseText || undefined,
         }),
       })
@@ -138,7 +139,11 @@ export default function AdminEnrollmentsPage() {
       setEnrollments((prev) =>
         prev.map((e) =>
           e.id === showModal.id
-            ? { ...e, status: modalAction === 'approve' ? 'APPROVED' : 'REJECTED', responseMessage: responseText }
+            ? {
+                ...e,
+                status: (modalAction === 'approve' ? 'APPROVED' : modalAction === 'revoke' ? 'REVOKED' : 'REJECTED') as Enrollment['status'],
+                responseMessage: responseText,
+              }
             : e
         )
       )
@@ -158,8 +163,14 @@ export default function AdminEnrollmentsPage() {
       const res = await fetch(`/api/admin/enrollments?id=${id}`, { method: 'DELETE' })
       const d = await res.json()
       if (!res.ok) throw new Error(d.error)
-      setEnrollments((prev) => prev.filter((e) => e.id !== id))
-      toast.success('Enrollment deleted')
+      if (d.revoked && d.enrollment) {
+        // Approved records are revoked, not destroyed — keep the row visible.
+        setEnrollments((prev) => prev.map((e) => (e.id === id ? { ...e, status: 'REVOKED' as const } : e)))
+        toast.success('Course access revoked')
+      } else {
+        setEnrollments((prev) => prev.filter((e) => e.id !== id))
+        toast.success('Enrollment deleted')
+      }
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : 'Failed')
     }
@@ -243,6 +254,7 @@ export default function AdminEnrollmentsPage() {
               { v: 'PENDING', l: 'Pending' },
               { v: 'APPROVED', l: 'Approved' },
               { v: 'REJECTED', l: 'Rejected' },
+              { v: 'REVOKED', l: 'Revoked' },
             ].map((opt) => (
               <button
                 key={opt.v}
@@ -319,7 +331,7 @@ export default function AdminEnrollmentsPage() {
                           </td>
                           <td className="px-5 py-3.5">
                             <div className="flex items-center justify-end gap-1.5">
-                              {e.status === 'PENDING' ? (
+                              {e.status !== 'APPROVED' ? (
                                 <>
                                   <button
                                     type="button"
@@ -336,14 +348,18 @@ export default function AdminEnrollmentsPage() {
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setShowModal(e)
-                                      setModalAction('reject')
-                                      setResponseText('')
+                                      if (e.status === 'PENDING') {
+                                        setShowModal(e)
+                                        setModalAction('reject')
+                                        setResponseText('')
+                                      } else {
+                                        setDeleteConfirm(e.id)
+                                      }
                                     }}
                                     disabled={processingId === e.id}
                                     className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-rose-700 disabled:opacity-50"
                                   >
-                                    <XCircle className="h-3.5 w-3.5" /> Reject
+                                    <XCircle className="h-3.5 w-3.5" /> {e.status === 'PENDING' ? 'Reject' : 'Delete'}
                                   </button>
                                 </>
                               ) : (
@@ -351,8 +367,8 @@ export default function AdminEnrollmentsPage() {
                                   type="button"
                                   onClick={() => setDeleteConfirm(e.id)}
                                   className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-                                  title="Delete"
-                                  aria-label="Delete enrollment"
+                                  title="Revoke access"
+                                  aria-label="Revoke enrollment access"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>
@@ -394,7 +410,7 @@ export default function AdminEnrollmentsPage() {
                       <p className="mt-3 rounded-lg bg-slate-50 p-2.5 text-[11px] italic text-slate-500">&ldquo;{e.requestMessage}&rdquo;</p>
                     )}
                     <div className="mt-3 flex justify-end gap-2 border-t border-slate-100 pt-3">
-                      {e.status === 'PENDING' ? (
+                      {e.status !== 'APPROVED' ? (
                         <>
                           <button
                             type="button"
@@ -410,13 +426,17 @@ export default function AdminEnrollmentsPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              setShowModal(e)
-                              setModalAction('reject')
-                              setResponseText('')
+                              if (e.status === 'PENDING') {
+                                setShowModal(e)
+                                setModalAction('reject')
+                                setResponseText('')
+                              } else {
+                                setDeleteConfirm(e.id)
+                              }
                             }}
                             className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white"
                           >
-                            <XCircle className="h-3.5 w-3.5" /> Reject
+                            <XCircle className="h-3.5 w-3.5" /> {e.status === 'PENDING' ? 'Reject' : 'Delete'}
                           </button>
                         </>
                       ) : (
@@ -425,7 +445,7 @@ export default function AdminEnrollmentsPage() {
                           onClick={() => setDeleteConfirm(e.id)}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600"
                         >
-                          <Trash2 className="h-3.5 w-3.5" /> Delete
+                          <Trash2 className="h-3.5 w-3.5" /> Revoke access
                         </button>
                       )}
                     </div>
@@ -453,7 +473,7 @@ export default function AdminEnrollmentsPage() {
               <div>
                 <h3 className="flex items-center gap-2 text-base font-bold">
                   {modalAction === 'approve' ? <CheckCircle2 className="h-5 w-5" /> : <XCircle className="h-5 w-5" />}
-                  {modalAction === 'approve' ? 'Approve enrollment' : 'Reject enrollment'}
+                  {modalAction === 'approve' ? 'Approve enrollment' : modalAction === 'revoke' ? 'Revoke access' : 'Reject enrollment'}
                 </h3>
                 <p className="mt-1 text-xs text-white/70">{showModal.user.name || showModal.user.email}</p>
               </div>
@@ -525,9 +545,9 @@ export default function AdminEnrollmentsPage() {
 
       <ConfirmModal
         isOpen={!!deleteConfirm}
-        title="Delete enrollment"
-        message="This will remove the enrollment record. The student will lose access to this course."
-        confirmLabel="Delete"
+        title="Remove enrollment"
+        message="If this student is approved, their access will be revoked (the record is kept and can be re-approved). Other records are deleted."
+        confirmLabel="Remove"
         confirmColor="red"
         onConfirm={() => deleteConfirm && handleDelete(deleteConfirm)}
         onCancel={() => setDeleteConfirm(null)}

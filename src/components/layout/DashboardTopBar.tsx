@@ -13,7 +13,9 @@ import {
   UserRound,
 } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
-import { getSessionShared } from '@/lib/sessionClient'
+import { getSessionShared, invalidateSessionCache } from '@/lib/sessionClient'
+import { invalidateEnrollments } from '@/lib/enrollmentClient'
+import { invalidateSubjectVideoCache } from '@/lib/subjectCache'
 import NotificationBell from '@/components/NotificationBell'
 import Avatar from '@/components/ui/Avatar'
 import { PROFILE_IMAGE_UPDATED_EVENT } from '@/lib/authEvents'
@@ -81,6 +83,9 @@ export default function DashboardTopBar() {
 
   const handleLogout = async () => {
     await authClient.signOut()
+    invalidateSessionCache()
+    invalidateEnrollments()
+    invalidateSubjectVideoCache()
     setSession(null)
     router.push('/')
     router.refresh()

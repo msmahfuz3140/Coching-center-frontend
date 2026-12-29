@@ -2,7 +2,24 @@ import { NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 
-export async function POST() {
+/**
+ * SECURITY: this endpoint creates/promotes admin accounts. It was previously
+ * callable by anyone. It now only runs when ADMIN_SEED_SECRET is configured
+ * AND the caller sends it in the x-admin-seed-secret header. Rotate every
+ * seeded admin password and delete this route once seeding is done.
+ */
+export async function POST(request: Request) {
+  const configuredSecret = process.env.ADMIN_SEED_SECRET
+  const providedSecret = request.headers.get('x-admin-seed-secret') || ''
+  const { timingSafeEqual } = await import('node:crypto')
+  const authorized =
+    !!configuredSecret &&
+    configuredSecret.length >= 24 &&
+    providedSecret.length === configuredSecret.length &&
+    timingSafeEqual(Buffer.from(providedSecret), Buffer.from(configuredSecret))
+  if (!authorized) {
+    return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 })
+  }
   try {
     // 1. Seed / Ensure 'polytechniceducationcc@gmail.com' master admin
     const polytechnicEmail = 'polytechniceducationcc@gmail.com'

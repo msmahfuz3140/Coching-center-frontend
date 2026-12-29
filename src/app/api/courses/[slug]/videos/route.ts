@@ -56,7 +56,7 @@ export async function GET(
     const role = (session?.user as { role?: string } | undefined)?.role
     const isInstructor = !!session?.user && course.instructorId === session.user.id
 
-    if (!course.isPublished && role !== 'ADMIN' && !isInstructor) {
+    if (!course.isPublished && role !== 'ADMIN' && role !== 'superadmin' && !isInstructor) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
@@ -81,7 +81,7 @@ export async function GET(
       where = { courseId: course.id, subjectId: subject.id }
     }
 
-    let hasAccess = role === 'ADMIN' || isInstructor
+    let hasAccess = role === 'ADMIN' || role === 'superadmin' || isInstructor
     if (!hasAccess && session?.user) {
       const enrollment = await prisma.enrollment.findUnique({
         where: {
@@ -123,7 +123,7 @@ export async function GET(
         hasMore: page * limit < total,
         hasAccess,
       },
-      { headers: { 'Cache-Control': 'private, max-age=15, stale-while-revalidate=30' } }
+      { headers: { 'Cache-Control': 'private, no-store' } }
     )
   } catch (error) {
     console.error('Error fetching subject videos:', error)

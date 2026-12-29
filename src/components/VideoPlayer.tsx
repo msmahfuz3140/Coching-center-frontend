@@ -15,12 +15,14 @@ interface VideoPlayerProps {
 
 export default function VideoPlayer({ video, hasAccess }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const [showLocked] = useState(!hasAccess && !video.isFree)
+  // Derived from props so the lock lifts immediately when access arrives
+  // (previously frozen at mount, so approved students kept seeing a lock).
+  const showLocked = !hasAccess && !video.isFree
   const [showVideo, setShowVideo] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
   const videoId = video.youtubeUrl.match(/(?:v=|youtu\.be\/|\/embed\/)([a-zA-Z0-9_-]{11})/)?.[1] || ''
-  const src = `https://www.youtube.com/embed/${videoId}?autoplay=1&controls=1&modestbranding=1&rel=0&showinfo=0&iv_load_policy=3&fs=1&disablekb=1&cc_load_policy=0&playsinline=1`
+  const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&controls=1&modestbranding=1&rel=0&showinfo=0&iv_load_policy=3&fs=1&disablekb=1&cc_load_policy=0&playsinline=1`
 
   useEffect(() => {
     const el = containerRef.current
@@ -120,21 +122,26 @@ export default function VideoPlayer({ video, hasAccess }: VideoPlayerProps) {
               // Decorative poster under the player; a plain img avoids an extra layout wrapper.
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={`https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`}
+                src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`}
+                loading="lazy"
                 alt=""
                 className="absolute inset-0 w-full h-full object-cover opacity-60 z-0 pointer-events-none"
                 draggable={false}
               />
             )}
 
+            {/* Facade: the YouTube player (heavy third-party JS) only loads
+                after the student presses play. */}
+            {showVideo && (
             <iframe
-              className={`w-full h-full absolute inset-0 transition-opacity duration-500 ${showVideo ? 'opacity-100 z-[1]' : 'opacity-0 pointer-events-none z-0'}`}
-              src={showVideo ? src : `https://www.youtube.com/embed/${videoId}?controls=1&modestbranding=1&rel=0&showinfo=0`}
+              className="w-full h-full absolute inset-0 z-[1]"
+              src={src}
               title={video.title}
               frameBorder="0"
               allow="autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
               allowFullScreen
             />
+            )}
 
             {/* Only show overlay BEFORE play starts */}
             {!showVideo && (

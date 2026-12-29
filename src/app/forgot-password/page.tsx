@@ -180,7 +180,7 @@ export default function ForgotPasswordPage() {
                 id="password"
                 type={showPassword ? 'text' : 'password'}
                 required
-                minLength={6}
+                minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="field !pl-10 !pr-11"

@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { getSessionShared } from '@/lib/sessionClient'
-import { fetchEnrollments } from '@/lib/enrollmentClient'
+import { fetchEnrollments, EnrollmentAuthError } from '@/lib/enrollmentClient'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import PageHeader from '@/components/ui/PageHeader'
 import StatCard from '@/components/ui/StatCard'
@@ -88,6 +88,10 @@ export default function AssignmentsPage() {
         const approved = (enrollmentsData as Enrollment[]).filter((e) => e.status === 'APPROVED')
         setEnrollments(approved)
       } catch (err) {
+        if (err instanceof EnrollmentAuthError && err.status === 401) {
+          router.push('/login')
+          return
+        }
         console.error(err)
       } finally {
         setIsLoading(false)

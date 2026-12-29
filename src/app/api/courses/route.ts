@@ -16,9 +16,11 @@ export async function GET(request: Request) {
       isPublished: true, // Only show published courses to public
     }
 
-    if (category) {
+    const CATEGORIES = ['DIPLOMA', 'DUET_TECH', 'DUET_NON_TECH', 'SSC_9_10', 'POLYTECHNIC_ADMISSION', 'REFERRED_BATCH']
+    if (category && CATEGORIES.includes(category)) {
       where.category = category
     }
+    const limit = Math.min(200, Math.max(1, Number(searchParams.get('limit')) || 100))
 
     if (semester) {
       const semNum = Number(semester)
@@ -50,13 +52,14 @@ export async function GET(request: Request) {
         duration: true,
         isPublished: true,
         instructor: {
-          select: { id: true, name: true, email: true, phone: true },
+          select: { id: true, name: true } // no instructor PII in the public catalogue,
         },
         _count: {
           select: { enrollments: true, videos: true },
         },
       },
       orderBy: { createdAt: 'desc' },
+      take: limit,
     })
 
     // Public, non-personalized list: cache in the browser/CDN and serve stale

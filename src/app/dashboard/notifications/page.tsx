@@ -65,21 +65,15 @@ export default function NotificationsPage() {
   }, [])
 
   useEffect(() => {
+    // No page-level poller: the shared notifications store (bell/sidebar)
+    // already polls every 60s. This page fetches its larger list once and
+    // refreshes when the tab becomes visible again.
     fetchNotifications()
-    // Notifications are not real-time critical; poll infrequently and skip
-    // while the tab is in the background to avoid needless invocations.
-    const interval = setInterval(() => {
-      if (document.hidden) return
-      fetchNotifications()
-    }, 60_000)
     const onVisible = () => {
       if (!document.hidden) fetchNotifications()
     }
     document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      clearInterval(interval)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
+    return () => document.removeEventListener('visibilitychange', onVisible)
   }, [fetchNotifications])
 
   async function markOneRead(id: string) {

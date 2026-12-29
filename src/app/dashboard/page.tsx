@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import { getSessionShared } from '@/lib/sessionClient'
-import { fetchEnrollments } from '@/lib/enrollmentClient'
+import { fetchEnrollments, EnrollmentAuthError } from '@/lib/enrollmentClient'
 import {
   getNotificationsState,
   subscribeNotifications,
@@ -135,6 +135,10 @@ export default function DashboardPage() {
         if (noticeData.success) setNotices(noticeData.notices.slice(0, 4))
         setEnrollments(enrollmentsData as Enrollment[])
       } catch (err) {
+        if (err instanceof EnrollmentAuthError && err.status === 401) {
+          router.push('/login')
+          return
+        }
         console.error(err)
       } finally {
         setIsLoading(false)

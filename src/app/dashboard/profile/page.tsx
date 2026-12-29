@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { authClient } from '@/lib/auth-client'
 import { getSessionShared } from '@/lib/sessionClient'
-import { fetchEnrollments } from '@/lib/enrollmentClient'
+import { fetchEnrollments, EnrollmentAuthError } from '@/lib/enrollmentClient'
 import {
   getNotificationsState,
   subscribeNotifications,
@@ -17,6 +17,7 @@ import Avatar from '@/components/ui/Avatar'
 import { Skeleton, SkeletonStats } from '@/components/ui/Skeleton'
 import { cn } from '@/lib/cn'
 import { PROFILE_IMAGE_UPDATED_EVENT } from '@/lib/authEvents'
+import { compressProfileImage } from '@/lib/imageCompress'
 import {
   BadgeCheck,
   Bell,
@@ -94,14 +95,24 @@ export default function ProfilePage() {
   const [isHoveringAvatar, setIsHoveringAvatar] = useState(false)
   const [isUploadingImage, setIsUploadingImage] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const lastUploadedImageRef = useRef<string | null>(null)
 
   async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+    // Skip re-uploading the exact same file (same name/size/modified time).
+    const fingerprint = `${file.name}:${file.size}:${file.lastModified}`
+    if (fingerprint === lastUploadedImageRef.current) {
+      toast.success('That profile picture is already uploaded.')
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
     setIsUploadingImage(true)
     try {
+      // Compress/resize to 300x300 WebP in the browser before uploading.
+      const optimized = await compressProfileImage(file)
       const formData = new FormData()
-      formData.append('file', file)
+      formData.append('file', optimized)
       const res = await fetch('/api/upload/profile', { method: 'POST', body: formData })
       const data = await res.json().catch(() => ({} as { error?: string; imageUrl?: string }))
 
@@ -112,6 +123,7 @@ export default function ProfilePage() {
       const { error: updateError } = await authClient.updateUser({ image: data.imageUrl })
       if (updateError) throw new Error(updateError.message || 'Failed to update user profile image')
 
+      lastUploadedImageRef.current = fingerprint
       setUser((prev) => (prev ? { ...prev, image: data.imageUrl } : prev))
       toast.success('Profile picture updated!')
       window.dispatchEvent(new Event(PROFILE_IMAGE_UPDATED_EVENT))
@@ -150,6 +162,10 @@ export default function ProfilePage() {
           })
         }
       } catch (err) {
+        if (err instanceof EnrollmentAuthError && err.status === 401) {
+          router.push('/login')
+          return
+        }
         console.error(err)
       } finally {
         setIsLoading(false)

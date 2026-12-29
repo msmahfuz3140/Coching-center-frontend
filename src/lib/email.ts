@@ -55,7 +55,6 @@ export async function sendVerificationEmail(
         console.warn(`[EMAIL] ⚠️ SMTP credentials not configured. Cannot send email to ${email}.`)
         console.warn(`[EMAIL] Set SMTP_EMAIL and SMTP_PASSWORD in .env or Vercel Environment Variables.`)
         if (process.env.NODE_ENV !== 'production') {
-            console.log(`[EMAIL] [DEV MODE] ${purpose} OTP for ${email}: ${otp}`)
             // Return true in dev mode so registration flow continues locally
             return true
         }
@@ -106,7 +105,6 @@ export async function sendVerificationEmail(
             if (error?.code === 'EAUTH') {
                 console.error(`[EMAIL] ⚠️ Authentication failed. Check SMTP_EMAIL and SMTP_PASSWORD (use App Password for Gmail).`)
                 console.log(`\n==================================================`)
-                console.log(`🔑 [DEV OTP FALLBACK] ${purpose} code for ${email}: ${otp}`)
                 console.log(`==================================================\n`)
                 // Don't retry on auth failures
                 return false
@@ -114,7 +112,6 @@ export async function sendVerificationEmail(
             if (error?.code === 'ECONNREFUSED' || error?.code === 'ESOCKET') {
                 console.error(`[EMAIL] ⚠️ Connection refused. Gmail SMTP may be blocked in this environment.`)
                 console.log(`\n==================================================`)
-                console.log(`🔑 [DEV OTP FALLBACK] ${purpose} code for ${email}: ${otp}`)
                 console.log(`==================================================\n`)
             }
 
@@ -124,7 +121,6 @@ export async function sendVerificationEmail(
             } else {
                 console.error(`[EMAIL] ❌ All ${maxRetries + 1} attempts failed for ${email}`)
                 console.log(`\n==================================================`)
-                console.log(`🔑 [DEV OTP FALLBACK] ${purpose} code for ${email}: ${otp}`)
                 console.log(`==================================================\n`)
                 return false
             }

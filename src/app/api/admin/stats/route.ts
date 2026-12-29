@@ -1,9 +1,21 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { auth } from '@/lib/auth'
 
 // GET /api/admin/stats - Get real dashboard statistics
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const session = await auth.api.getSession({ headers: request.headers })
+    const role = (session?.user as { role?: string } | undefined)?.role
+    if (!session?.user) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+    }
+    if ((session.user as { isBlocked?: boolean }).isBlocked) {
+      return NextResponse.json({ error: 'Your account has been blocked.' }, { status: 403 })
+    }
+    if (role !== 'ADMIN' && role !== 'superadmin') {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+    }
     const [totalUsers, totalCourses, totalEnrollments, approvedEnrollments, pendingEnrollments] = await Promise.all([
       prisma.user.count({ where: { email: { not: 'asif@gmail.com' } } }),
       prisma.course.count(),
@@ -28,7 +40,7 @@ export async function GET() {
       },
       {
         headers: {
-          'Cache-Control': 'private, max-age=30, must-revalidate',
+          'Cache-Control': 'private, no-store',
         },
       }
     )

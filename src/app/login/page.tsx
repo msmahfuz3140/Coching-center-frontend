@@ -7,6 +7,8 @@ import toast from 'react-hot-toast'
 import { AtSign, Eye, EyeOff, Lock, LogIn } from 'lucide-react'
 
 import { authClient } from '@/lib/auth-client'
+import { invalidateEnrollments } from '@/lib/enrollmentClient'
+import { invalidateSubjectVideoCache } from '@/lib/subjectCache'
 import { getSessionShared, invalidateSessionCache } from '@/lib/sessionClient'
 import AuthShell from '@/components/auth/AuthShell'
 
@@ -55,39 +57,6 @@ export default function LoginPage() {
         }
       }
 
-      // If login failed and it is one of the reserved admins, attempt seed fallback and retry once
-      if (
-        loginError &&
-        ['admin123', 'mahfuz', 'polytechnic', 'polytechniceducationcc@gmail.com'].includes(
-          normalizedIdentifier.toLowerCase()
-        )
-      ) {
-        try {
-          await fetch('/api/admin/seed', { method: 'POST' })
-          if (isEmail) {
-            const retryRes = await authClient.signIn.email({
-              email: normalizedIdentifier,
-              password,
-            })
-            if (!retryRes.error) {
-              loginError = null
-              loggedUser = (retryRes.data as any)?.user
-            }
-          } else {
-            const retryRes = await authClient.signIn.username({
-              username: normalizedIdentifier,
-              password,
-            })
-            if (!retryRes.error) {
-              loginError = null
-              loggedUser = (retryRes.data as any)?.user
-            }
-          }
-        } catch {
-          // Keep original error if seed fallback fails
-        }
-      }
-
       if (loginError) {
         throw new Error(loginError.message || 'Failed to login')
       }
@@ -95,6 +64,9 @@ export default function LoginPage() {
       // Retrieve user details from response or session
       // The session just changed, so drop any cached lookup first.
       invalidateSessionCache()
+      // Drop any previous account's cached enrollment/video data (shared device).
+      invalidateEnrollments()
+      invalidateSubjectVideoCache()
       let role = loggedUser?.role
       let isBlocked = loggedUser?.isBlocked
 
@@ -115,7 +87,10 @@ export default function LoginPage() {
         position: 'top-right',
       })
 
-      const destination = role === 'ADMIN' ? '/admin' : '/dashboard'
+      const nextParam = new URLSearchParams(window.location.search).get('next')
+      const safeNext =
+        nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null
+      const destination = safeNext || (role === 'ADMIN' || role === 'superadmin' ? '/admin' : '/dashboard')
       setTimeout(() => {
         router.push(destination)
         router.refresh()

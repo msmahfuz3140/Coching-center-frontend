@@ -26,7 +26,7 @@ async function getPublishedCourses(): Promise<Course[]> {
         duration: true,
         isPublished: true,
         instructor: {
-          select: { id: true, name: true, email: true, phone: true },
+          select: { id: true, name: true } // no instructor PII in the public catalogue,
         },
         _count: {
           select: { enrollments: true, videos: true },

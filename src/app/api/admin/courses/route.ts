@@ -14,6 +14,14 @@ export async function GET(request: Request) {
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    if ((session.user as { isBlocked?: boolean }).isBlocked) {
+      return NextResponse.json({ error: 'Your account has been blocked.' }, { status: 403 })
+    }
+
+    const guardRole = (session.user as { role?: string })?.role
+    if (guardRole !== 'ADMIN' && guardRole !== 'superadmin') {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 })
+    }
 
     const courses = await prisma.course.findMany({
       include: {
@@ -48,9 +56,12 @@ export async function POST(request: Request) {
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    if ((session.user as { isBlocked?: boolean }).isBlocked) {
+      return NextResponse.json({ error: 'Your account has been blocked.' }, { status: 403 })
+    }
 
     const userRole = (session.user as { role?: string })?.role
-    if (userRole !== 'ADMIN') {
+    if (userRole !== 'ADMIN' && userRole !== 'superadmin') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 

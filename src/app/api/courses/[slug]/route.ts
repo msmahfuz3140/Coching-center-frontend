@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
-// Responses vary per user (video sanitization), so cache privately and briefly.
-const PRIVATE_CACHE = { 'Cache-Control': 'private, max-age=15, must-revalidate' }
+// Responses vary per user (video sanitization + enrollment status), so they
+// must never be served from a browser/CDN cache: a cached payload could show
+// a lock after approval, or leak unlocked URLs after revocation/logout.
+const PRIVATE_CACHE = { 'Cache-Control': 'private, no-store' }
 
 // GET /api/courses/[slug] - Get public course details
 export async function GET(
@@ -78,7 +80,7 @@ export async function GET(
       const userRole = (session.user as { role?: string })?.role
       const isInstructor = course.instructorId === session.user.id
 
-      if (userRole !== 'ADMIN' && !isInstructor) {
+      if (userRole !== 'ADMIN' && userRole !== 'superadmin' && !isInstructor) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
       }
     }
@@ -89,7 +91,8 @@ export async function GET(
     // - Not approved: keep course+syllabus metadata, but sanitize videos so youtubeUrl/content are not leaked
 
     const user = session?.user
-    if (user && user.role !== 'ADMIN') {
+    const isInstructor = !!user && course.instructorId === user.id
+    if (user && user.role !== 'ADMIN' && user.role !== 'superadmin' && !isInstructor) {
       const approvedEnrollment = await prisma.enrollment.findUnique({
         where: {
           userId_courseId: {
@@ -101,6 +104,12 @@ export async function GET(
       })
 
       const isApproved = approvedEnrollment?.status === 'APPROVED'
+      if (isApproved) {
+        return NextResponse.json(
+          { ...course, hasAccess: true, enrollmentStatus: 'APPROVED' },
+          { headers: PRIVATE_CACHE }
+        )
+      }
       if (!isApproved) {
         const sanitizedVideos = (course.videos || []).map((v) => ({
           ...v,
@@ -112,6 +121,8 @@ export async function GET(
           {
             ...course,
             videos: sanitizedVideos,
+            hasAccess: false,
+            enrollmentStatus: approvedEnrollment?.status ?? null,
           },
           { headers: PRIVATE_CACHE }
         )
@@ -129,13 +140,18 @@ export async function GET(
         {
           ...course,
           videos: sanitizedVideos,
+          hasAccess: false,
+          enrollmentStatus: null,
         },
         { headers: PRIVATE_CACHE }
       )
     }
 
-
-    return NextResponse.json(course, { headers: PRIVATE_CACHE })
+    // Admin / superadmin / instructor
+    return NextResponse.json(
+      { ...course, hasAccess: true, enrollmentStatus: null },
+      { headers: PRIVATE_CACHE }
+    )
   } catch (error) {
 
     console.error('Error fetching course:', error)

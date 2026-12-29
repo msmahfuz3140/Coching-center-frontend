@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { getSessionShared } from '@/lib/sessionClient'
+import { invalidateEnrollments } from '@/lib/enrollmentClient'
+import { invalidateSubjectVideoCache } from '@/lib/subjectCache'
 import toast from 'react-hot-toast'
 import VideoPlayer from '@/components/VideoPlayer'
 import SmartImage from '@/components/ui/SmartImage'
@@ -118,6 +120,7 @@ export default function CourseDetailsPage() {
       subjectId: subject.id,
       page: 1,
       limit: 12,
+      userScope: session?.user?.id ?? 'anon',
     }
 
     const cached = peekSubjectVideos(cacheParams)
@@ -146,6 +149,7 @@ export default function CourseDetailsPage() {
         subjectId: activeSubject.id,
         page: subjectPage + 1,
         limit: 12,
+        userScope: session?.user?.id ?? 'anon',
       })
       applyVideoPage(data, true)
     } catch (error: any) {
@@ -168,24 +172,16 @@ export default function CourseDetailsPage() {
       const { data: sessionData } = await getSessionShared()
       setSession(sessionData)
 
-      const res = await fetch(`/api/courses/${params.slug}`)
+      // The course endpoint computes hasAccess server-side from the
+      // enrollment row (single source of truth), so no second
+      // /api/enrollments request is needed and the lock can never disagree
+      // with the sanitized video payload.
+      const res = await fetch(`/api/courses/${params.slug}`, { cache: 'no-store' })
       if (!res.ok) throw new Error('Course not found')
       const courseData = await res.json()
       const normalizedCourse = courseData?.course || courseData
       setCourse(normalizedCourse)
-
-      if (sessionData?.user) {
-        const user = sessionData.user as any
-        if (user.role === 'ADMIN') {
-          setHasAccess(true)
-        } else {
-          const enrollRes = await fetch('/api/enrollments', { credentials: 'include' })
-          if (enrollRes.ok) {
-            const enrollments = await enrollRes.json()
-            setHasAccess(enrollments.some((e: any) => e.courseId === courseData.id && e.status === 'APPROVED'))
-          }
-        }
-      }
+      setHasAccess(Boolean(normalizedCourse?.hasAccess))
     } catch (error) {
       toast.error('Failed to load course')
       console.error(error)
@@ -197,6 +193,16 @@ export default function CourseDetailsPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadCourseAndSession()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.slug])
+
+  useEffect(() => {
+    const onFocus = () => {
+      invalidateSubjectVideoCache()
+      loadCourseAndSession()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.slug])
 
@@ -216,6 +222,8 @@ export default function CourseDetailsPage() {
       })
       if (!res.ok) throw new Error((await res.json()).error || 'Failed')
       toast.success('Enrollment request sent! Admin will review it shortly.')
+      invalidateEnrollments()
+      invalidateSubjectVideoCache()
       setIsEnrollModalOpen(false)
     } catch (error: any) {
       toast.error(error.message || 'Failed')

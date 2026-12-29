@@ -10,7 +10,10 @@ export async function GET(request: Request) {
     if (!session?.user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
     }
-    if ((session.user as { role?: string })?.role !== 'ADMIN') {
+    if ((session.user as { isBlocked?: boolean }).isBlocked) {
+      return NextResponse.json({ error: 'Your account has been blocked.' }, { status: 403 })
+    }
+    if ((session.user as { role?: string })?.role !== 'ADMIN' && (session.user as { role?: string })?.role !== 'superadmin') {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
     }
 
@@ -44,9 +47,12 @@ export async function POST(request: Request) {
     if (!session?.user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
     }
+    if ((session.user as { isBlocked?: boolean }).isBlocked) {
+      return NextResponse.json({ error: 'Your account has been blocked.' }, { status: 403 })
+    }
 
     const userRole = (session.user as { role?: string })?.role
-    if (userRole !== 'ADMIN') {
+    if (userRole !== 'ADMIN' && userRole !== 'superadmin') {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
     }
 
@@ -125,9 +131,12 @@ export async function PATCH(request: Request) {
     if (!session?.user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
     }
+    if ((session.user as { isBlocked?: boolean }).isBlocked) {
+      return NextResponse.json({ error: 'Your account has been blocked.' }, { status: 403 })
+    }
 
     const userRole = (session.user as { role?: string })?.role
-    if (userRole !== 'ADMIN') {
+    if (userRole !== 'ADMIN' && userRole !== 'superadmin') {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
     }
 
@@ -209,9 +218,12 @@ export async function DELETE(request: Request) {
     if (!session?.user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
     }
+    if ((session.user as { isBlocked?: boolean }).isBlocked) {
+      return NextResponse.json({ error: 'Your account has been blocked.' }, { status: 403 })
+    }
 
     const userRole = (session.user as { role?: string })?.role
-    if (userRole !== 'ADMIN') {
+    if (userRole !== 'ADMIN' && userRole !== 'superadmin') {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
     }
 

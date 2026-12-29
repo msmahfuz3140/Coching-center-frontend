@@ -29,6 +29,7 @@ enum EnrollmentStatus {
   PENDING
   APPROVED
   REJECTED
+  REVOKED
 }
 
 // ─── Auth Models (Better Auth) ───
@@ -36,7 +37,7 @@ enum EnrollmentStatus {
 model User {
   id            String      @id @default(cuid()) @map("_id")
   email         String      @unique
-  username      String?
+  username      String?     @unique
   name          String?
   emailVerified Boolean     @default(false)
   image         String?
@@ -55,6 +56,7 @@ model User {
   notices       Notice[]
   notifications Notification[]
 
+  @@index([role, isBlocked])
   @@map("user")
 }
 
@@ -69,6 +71,8 @@ model Session {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
+  @@index([expiresAt])
   @@map("session")
 }
 
@@ -86,6 +90,8 @@ model Account {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
+  @@index([userId])
+  @@index([providerId, accountId])
   @@map("account")
 }
 
@@ -93,8 +99,11 @@ model Verification {
   id         String   @id @default(cuid()) @map("_id")
   identifier String
   value      String
+  attempts   Int      @default(0)
   expiresAt  DateTime
 
+  @@index([identifier])
+  @@index([expiresAt])
   @@map("verification")
 }
 
@@ -117,7 +126,7 @@ model Course {
 
   // Instructor
   instructorId  String
-  instructor    User           @relation("CourseInstructor", fields: [instructorId], references: [id], onDelete: Cascade)
+  instructor    User           @relation("CourseInstructor", fields: [instructorId], references: [id], onDelete: Restrict)
 
   // Relations
   syllabus      Syllabus[]
@@ -127,6 +136,8 @@ model Course {
   notices       Notice[]
   notifications Notification[]
 
+  @@index([isPublished, category, createdAt])
+  @@index([instructorId])
   @@map("course")
 }
 
@@ -164,6 +175,7 @@ model Syllabus {
   // Topics under this syllabus item
   topics      Topic[]
 
+  @@index([courseId, orderIndex])
   @@map("syllabus")
 }
 
@@ -180,6 +192,7 @@ model Topic {
   syllabusId  String
   syllabus    Syllabus @relation(fields: [syllabusId], references: [id], onDelete: Cascade)
 
+  @@index([syllabusId, orderIndex])
   @@map("topic")
 }
 
@@ -227,6 +240,9 @@ model Enrollment {
   course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@unique([userId, courseId])
+  @@index([userId, status])
+  @@index([courseId, status])
+  @@index([status, enrolledAt])
   @@map("enrollment")
 }
 
@@ -245,6 +261,8 @@ model Notice {
   courseId  String?
   course    Course?  @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
+  @@index([courseId, createdAt])
+  @@index([createdAt])
   @@map("notice")
 }
 
@@ -264,5 +282,7 @@ model Notification {
   courseId  String?
   course    Course?  @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
+  @@index([userId, isRead, createdAt])
+  @@index([courseId])
   @@map("notification")
 }

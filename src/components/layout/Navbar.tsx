@@ -17,6 +17,8 @@ import {
 } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
 import { getSessionShared, invalidateSessionCache } from '@/lib/sessionClient'
+import { invalidateEnrollments } from '@/lib/enrollmentClient'
+import { invalidateSubjectVideoCache } from '@/lib/subjectCache'
 import NotificationBell from '@/components/NotificationBell'
 import { PROFILE_IMAGE_UPDATED_EVENT } from '@/lib/authEvents'
 import Avatar from '@/components/ui/Avatar'
@@ -96,6 +98,8 @@ export default function Navbar() {
   const handleLogout = async () => {
     await authClient.signOut()
     invalidateSessionCache()
+      invalidateEnrollments()
+      invalidateSubjectVideoCache()
     setSession(null)
     setUserMenuOpen(false)
     router.push('/')

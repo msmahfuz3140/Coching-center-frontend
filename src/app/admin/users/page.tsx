@@ -77,6 +77,11 @@ export default function AdminUsersPage() {
   const [selectedCourseIds, setSelectedCourseIds] = useState<Set<string>>(new Set())
   const [isLoadingCourseAccess, setIsLoadingCourseAccess] = useState(false)
   const [isSavingCourseAccess, setIsSavingCourseAccess] = useState(false)
+  // Snapshot of approved courses as loaded from the server. Save stays
+  // disabled until this exists, and the server rejects the save if access
+  // changed in the meantime — a failed/empty load can never wipe approvals.
+  const [loadedApprovedCourseIds, setLoadedApprovedCourseIds] = useState<string[] | null>(null)
+  const [courseAccessLoadError, setCourseAccessLoadError] = useState<string | null>(null)
 
   const router = useRouter()
 
@@ -92,7 +97,7 @@ export default function AdminUsersPage() {
           router.push('/dashboard')
           return
         }
-        const res = await fetch('/api/admin/users')
+        const res = await fetch('/api/admin/users?limit=500', { cache: 'no-store' })
         const result = await res.json()
         if (result.success) setUsers(result.users.filter((u: UserRow) => u.email !== 'asif@gmail.com'))
       } catch (e) {
@@ -208,14 +213,25 @@ export default function AdminUsersPage() {
     setIsLoadingCourseAccess(true)
     setCourseAccessCourses([])
     setSelectedCourseIds(new Set())
+    setLoadedApprovedCourseIds(null)
+    setCourseAccessLoadError(null)
     try {
-      const res = await fetch(`/api/admin/users/course-access?userId=${userId}`)
+      const res = await fetch(`/api/admin/users/course-access?userId=${userId}`, { cache: 'no-store' })
       const result = await res.json()
       if (!result.success) throw new Error(result.message)
-      setCourseAccessCourses(result.courses ?? [])
-      setSelectedCourseIds(new Set(result.approvedCourseIds ?? []))
+      // Ignore a late response if the admin already opened another student.
+      setActiveCourseAccessUserId((current) => {
+        if (current === userId) {
+          setCourseAccessCourses(result.courses ?? [])
+          setSelectedCourseIds(new Set(result.approvedCourseIds ?? []))
+          setLoadedApprovedCourseIds(result.approvedCourseIds ?? [])
+        }
+        return current
+      })
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : 'Failed')
+      const message = e instanceof Error ? e.message : 'Failed to load course access'
+      setCourseAccessLoadError(message)
+      toast.error(message)
     } finally {
       setIsLoadingCourseAccess(false)
     }
@@ -227,18 +243,32 @@ export default function AdminUsersPage() {
     setActiveUserName('')
     setCourseAccessCourses([])
     setSelectedCourseIds(new Set())
+    setLoadedApprovedCourseIds(null)
+    setCourseAccessLoadError(null)
   }
 
   const saveCourseAccess = async () => {
-    if (!activeCourseAccessUserId) return
+    if (!activeCourseAccessUserId || loadedApprovedCourseIds === null) return
     setIsSavingCourseAccess(true)
     try {
       const res = await fetch('/api/admin/users/course-access', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: activeCourseAccessUserId, courseIds: Array.from(selectedCourseIds) }),
+        body: JSON.stringify({
+          userId: activeCourseAccessUserId,
+          courseIds: Array.from(selectedCourseIds),
+          expectedApprovedCourseIds: loadedApprovedCourseIds,
+        }),
       })
       const result = await res.json()
+      if (res.status === 409 && Array.isArray(result.approvedCourseIds)) {
+        // Access changed since the list was loaded: refresh the snapshot and
+        // let the admin review before saving again. Nothing was changed.
+        setLoadedApprovedCourseIds(result.approvedCourseIds)
+        setSelectedCourseIds(new Set(result.approvedCourseIds))
+        toast.error(result.message || 'Course access changed. Review the refreshed list and save again.')
+        return
+      }
       if (!result.success) throw new Error(result.message)
       toast.success('Course access updated')
       closeCourseAccessModal()
@@ -599,6 +629,12 @@ export default function AdminUsersPage() {
                     <Skeleton key={i} className="h-16 rounded-xl" />
                   ))}
                 </div>
+              ) : courseAccessLoadError ? (
+                <EmptyState
+                  icon={<BookOpen className="h-7 w-7" />}
+                  title="Could not load course access"
+                  description={`${courseAccessLoadError} Saving is disabled so existing approvals cannot be changed by mistake. Close and reopen to retry.`}
+                />
               ) : courseAccessCourses.length === 0 ? (
                 <EmptyState
                   icon={<BookOpen className="h-7 w-7" />}
@@ -660,7 +696,7 @@ export default function AdminUsersPage() {
               <button
                 type="button"
                 onClick={saveCourseAccess}
-                disabled={isSavingCourseAccess || isLoadingCourseAccess}
+                disabled={isSavingCourseAccess || isLoadingCourseAccess || loadedApprovedCourseIds === null}
                 className="btn-primary flex-1"
               >
                 {isSavingCourseAccess ? 'Saving…' : 'Save access'}

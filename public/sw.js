@@ -10,7 +10,7 @@
  * dashboards or admin routes, so private, per-user data is never cached here
  * and existing behaviour stays untouched.
  */
-const VERSION = 'pecc-v1'
+const VERSION = 'pecc-v2'
 const STATIC_CACHE = `${VERSION}-static`
 const PAGE_CACHE = `${VERSION}-pages`
 

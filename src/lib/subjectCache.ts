@@ -29,16 +29,23 @@ interface CacheParams {
   subjectId: string
   page: number
   limit: number
+  /**
+   * Identifies whose access the payload was sanitized for (user id, or
+   * 'anon'). Without this, a locked page cached before approval — or by a
+   * different student on a shared device — could be served after approval,
+   * and unlocked URLs could linger after revocation/logout.
+   */
+  userScope?: string
 }
 
-const CACHE_TTL_MS = 60_000
+const CACHE_TTL_MS = 30_000
 const MAX_CACHE_ENTRIES = 80
 
 const cache = new Map<string, { expiresAt: number; data: SubjectVideoPage }>()
 const inFlight = new Map<string, Promise<SubjectVideoPage>>()
 
 function cacheKey(params: CacheParams) {
-  return `${params.courseSlug}|${params.subjectId}|${params.page}|${params.limit}`
+  return `${params.userScope ?? 'anon'}|${params.courseSlug}|${params.subjectId}|${params.page}|${params.limit}`
 }
 
 function pruneCache() {
@@ -86,6 +93,7 @@ export async function fetchSubjectVideos(
 
     const res = await fetch(`/api/courses/${encodeURIComponent(params.courseSlug)}/videos?${query.toString()}`, {
       headers: { Accept: 'application/json' },
+      cache: 'no-store',
     })
 
     if (!res.ok) {

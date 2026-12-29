@@ -13,7 +13,9 @@ export function proxy(request: NextRequest) {
 
   // If trying to access protected route without session token, redirect to login
   if (isProtectedRoute && !sessionToken) {
-    return NextResponse.redirect(new URL('/login', request.url))
+    const loginUrl = new URL('/login', request.url)
+    loginUrl.searchParams.set('next', pathname)
+    return NextResponse.redirect(loginUrl)
   }
 
   return NextResponse.next()

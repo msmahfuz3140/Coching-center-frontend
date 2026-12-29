@@ -1,18 +1,17 @@
 import { NextResponse } from 'next/server'
+import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rateLimit'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { sendVerificationEmail } from '@/lib/email'
-
-function createOtp() {
-  return Math.floor(100000 + Math.random() * 900000).toString()
-}
+import { issueOtp } from '@/lib/otp'
 
 export async function POST(request: Request) {
   try {
+    const rl = checkRateLimit(`register:${clientIp(request)}`, 10, 60_000)
+    if (!rl.allowed) return rateLimitResponse(rl.retryAfterSeconds)
     const body = await request.json()
     const { name, email, password, username } = body
 
-    console.log(`[REGISTER] Starting registration for email: ${email}`)
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -54,10 +53,8 @@ export async function POST(request: Request) {
       }
     }
 
-    console.log(`[REGISTER] Checking existing user for ${normalizedEmail}`)
     const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } })
 
-    const otp = createOtp()
     const salt = await bcrypt.genSalt(10)
     const hashedPassword = await bcrypt.hash(password, salt)
 
@@ -68,63 +65,23 @@ export async function POST(request: Request) {
           { status: 409 }
         )
       }
-
-      console.log(`[REGISTER] Updating existing unverified user ${normalizedEmail}`)
-
-      // Update existing unverified user
-      await prisma.user.update({
-        where: { id: existingUser.id },
-        data: { 
-          name: String(name).trim(),
-          username: normalizedUsername
-        },
-      })
-
-      const existingAccount = await prisma.account.findFirst({ where: { userId: existingUser.id, providerId: 'credential' } })
-      if (existingAccount) {
-        await prisma.account.update({
-          where: { id: existingAccount.id },
-          data: { password: hashedPassword },
-        })
-      } else {
-        await prisma.account.create({
-          data: {
-            accountId: `credential:${normalizedEmail}`,
-            providerId: 'credential',
-            userId: existingUser.id,
-            password: hashedPassword,
-          },
-        })
-      }
-
-      await prisma.verification.deleteMany({ where: { identifier: normalizedEmail } })
-      await prisma.verification.create({
-        data: {
-          identifier: normalizedEmail,
-          value: otp,
-          expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-        },
-      })
-
-      console.log(`[REGISTER] Sending verification email to ${normalizedEmail}`)
+      // SECURITY: never overwrite an existing unverified account's name,
+      // username or password from an unauthenticated request (pre-hijack).
+      // Only resend a fresh verification code to the account's email; the
+      // original password stays valid once the owner verifies.
+      const otp = await issueOtp('verify', normalizedEmail, 5)
       const emailSent = await sendVerificationEmail(normalizedEmail, otp)
-      if (!emailSent) {
-        console.error(`[REGISTER] ❌ Failed to send verification email to ${normalizedEmail}`)
-        // Still return success since account was created - user can use resend
-        return NextResponse.json({
-          success: true,
-          message: 'Account created but email sending failed. Please use "Resend Code" to get your verification code.',
-          email: normalizedEmail,
-          emailFailed: true,
-        })
-      }
-
-      console.log(`[REGISTER] ✅ Registration completed for ${normalizedEmail}`)
-      return NextResponse.json({ success: true, message: 'Verification code sent to your email.', email: normalizedEmail })
+      return NextResponse.json({
+        success: true,
+        message: emailSent
+          ? 'Verification code sent to your email.'
+          : 'Account exists but email sending failed. Please use "Resend Code".',
+        email: normalizedEmail,
+        ...(emailSent ? {} : { emailFailed: true }),
+      })
     }
 
     // Create new user
-    console.log(`[REGISTER] Creating new user for ${normalizedEmail}`)
     const user = await prisma.user.create({
       data: {
         name: String(name).trim(),
@@ -144,16 +101,8 @@ export async function POST(request: Request) {
       },
     })
 
-    await prisma.verification.deleteMany({ where: { identifier: normalizedEmail } })
-    await prisma.verification.create({
-      data: {
-        identifier: normalizedEmail,
-        value: otp,
-        expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-      },
-    })
+    const otp = await issueOtp('verify', normalizedEmail, 5)
 
-    console.log(`[REGISTER] Sending verification email to ${normalizedEmail}`)
     const emailSent = await sendVerificationEmail(normalizedEmail, otp)
     if (!emailSent) {
       console.error(`[REGISTER] ❌ Failed to send verification email to ${normalizedEmail}`)
@@ -166,7 +115,6 @@ export async function POST(request: Request) {
       })
     }
 
-    console.log(`[REGISTER] ✅ New user registration completed for ${normalizedEmail}`)
     return NextResponse.json({ success: true, message: 'Verification code sent to your email.', email: normalizedEmail })
   } catch (error: any) {
     console.error('[REGISTER] ❌ Registration error:', error?.message || error)
